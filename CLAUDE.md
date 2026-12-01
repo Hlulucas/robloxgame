@@ -26,19 +26,20 @@ Le jeu se construit directement dans la place Studio « Faites chauffer n'import
 - Dans Studio : données dans `ServerStorage.VoxelLibraryData` / `TowerPropsData`, modèles dans `ServerStorage.VoxelProps`, constructeurs `ServerStorage.MapBuilder` et `ServerStorage.TowerBuilder` (étages modèles dans `ServerStorage.TowerFloors`, rig PNJ `ServerStorage.PNJ_Base`).
 
 **Gameplay codé (testé en jeu)**
-- `ServerScriptService.Main` démarre `Services/` : **DataService** (DataStore à verrou de session, sauvegarde auto, BindToClose ; ProfileStore n'a pas pu être installé car `raw.githubusercontent.com` n'est pas dans la liste blanche HTTP de l'Assistant Studio — même API, on pourra basculer), **PlotService** (une base par joueur à l'arrivée), **TowerService** (étages, embauche, améliorations, ascenseur, revenus passifs, étagères), **CookService** (cuisson à risque), **ShopService** (boutique de la place).
-- **Boucle de jeu** : on achète les objets de sa zone à la boutique (stock par joueur, restock toutes les 5 min sur une horloge UTC commune, raretés Commun → Mythique, une zone se débloque quand on construit l'étage) → on les cuit au micro-ondes de l'étage (E, R pour changer d'objet) → STOP : l'objet cuit va sur **l'étagère de l'étage** (6 places, rapporte sa valeur toutes les 30 s ; étagère pleine = le moins bon est vendu, ou le nouveau s'il est moins bon). Nouveaux joueurs : 3 fourchettes offertes.
-- **Prototype « manche du Méga Micro-ondes »** (`Services/MegaService`, réglages `TowerConfig.MEGA`) : toutes les 45 s (court pour tester, viser 120-180 s), le Méga s'ouvre 25 s, chacun y met son meilleur objet, un seul multiplicateur pour tout le serveur, chacun retire avec STOP ; BOUM = objets perdus + projection ; le dernier sorti avant le BOUM est **Roi du Méga** (+100 %, à partir de 2 joueurs). Tableau en direct au-dessus du Méga. Sert à tester le concept v2 (doc « Concept v2 (pour le call) »).
+- `ServerScriptService.Main` démarre `Services/` : **DataService** (DataStore à verrou de session, sauvegarde auto, BindToClose ; ProfileStore n'a pas pu être installé car `raw.githubusercontent.com` n'est pas dans la liste blanche HTTP de l'Assistant Studio — même API, on pourra basculer), **PlotService** (une base par joueur à l'arrivée), **TowerService** (micro-ondes unique, étages vitrines, ascenseur, revenus), **CookService** (cuisson à risque), **ShopService** (boutique de la place), **MegaService** (manche du Méga).
+- **Boucle de jeu** : on achète les objets à la boutique (stock par joueur, restock toutes les 5 min sur une horloge UTC commune, raretés Commun → Mythique, la zone d'un étage se débloque quand on le construit) → on les cuit dans **l'unique micro-ondes du RDC** (E cuisiner, R changer d'objet parmi tout ce qu'on possède, F améliorer / évoluer) → STOP : l'objet cuit va dans **la vitrine de l'étage de sa zone** (étagère murale 6 places + socles : 9 places au RDC, 10 aux étages ; rapporte sa valeur toutes les 30 s ; vitrine pleine = le moins bon est vendu, ou le nouveau s'il est moins bon). Nouveaux joueurs : 3 fourchettes offertes.
+- **Micro-ondes** : Nv.1 → Nv.5 dans une gamme, puis il **évolue** dans la gamme suivante (Classique → Acier givré → Or fusion → Plasma → Nucléaire → Quantique) et change de modèle. **Construire l'étage k demande la gamme k.** Les étages ne contiennent plus aucun four, seulement la vitrine.
+- **Manche du Méga Micro-ondes** (`Services/MegaService`, réglages `TowerConfig.MEGA`) : **toutes les 10 min** (60 s après le lancement en Studio pour tester), le Méga s'ouvre 25 s, chacun y met son meilleur objet, un seul multiplicateur pour tout le serveur, chacun retire avec STOP ; BOUM = objets perdus + projection ; le dernier sorti avant le BOUM est **Roi du Méga** (+100 %, à partir de 2 joueurs). Tableau en direct au-dessus du Méga. Sert à tester le concept v2 (doc « Concept v2 (pour le call) »).
 - Les 30 objets sont des modèles Blender voxel (`blender/items_props.py`) rangés dans `ReplicatedStorage.Shared.Objets` (icônes 3D de la boutique + étagères). Fenêtre Boutique : `StarterGui.MenuBoutique` (kit Stud UI) + son `Controleur`.
 - Config partagée : `ReplicatedStorage.Shared.TowerConfig` (+ `Remotes`). Client : `StarterPlayerScripts.HudClient` (argent, revenu, notifications) et `CookClient` (interface de cuisson Stud UI : x en direct, valeur, mutation, STOP).
 - En Studio uniquement, le joueur démarre avec 10 milliards pour tout tester (`DEV_CASH_IN_STUDIO`).
 - L'ancien gameplay (arène voxel, vendeur, vitrine…) est **désactivé et rangé** dans `ServerStorage.AncienneMap` (rien n'est supprimé). **Ne pas publier** tant que la boutique / les objets cuits ne sont pas refaits.
 
 **Décisions de Lucas (1er décembre)**
-- **Les micro-ondes s'améliorent à chaque étage** : chaque étage a sa gamme, plus forte (Classique → Acier givré → Or fusion → Plasma → Nucléaire → Quantique), et **chaque micro-ondes a 4 améliorations** (Nv.1 → Nv.5) qui augmentent les gains (×1 → ×4,5) et la résistance (il explose plus tard).
+- **Fin du côté « tycoon »** (après discussion avec MAZE) : **la tour sert uniquement à exposer les objets cuits**, **un seul micro-ondes au RDC** pour l'instant (peut-être plus tard), **plus de PNJ ni d'embauche**.
+- **Le micro-ondes s'améliore** : 4 améliorations par gamme (Nv.1 → Nv.5 : gains ×1 → ×4,5, il explose plus tard), puis évolution vers une gamme plus forte.
 - **Chaque zone débloque ses propres objets**, sur le thème de la zone (5 objets par étage dans `TowerConfig`, ex. Chambre froide : glaçon géant, poisson surgelé, bâtonnet glacé, pingouin en peluche, boule de neige).
-- **Le poste 1 de chaque étage est le micro-ondes du joueur** (on cuisine aussi en hauteur) ; les autres postes s'embauchent.
-- **PNJ payés une fois à l'embauche** (choix par défaut, à confirmer).
+- **Manche du Méga Micro-ondes espacée** : une toutes les 10 minutes.
 - Les **VFX** sont gardés pour la fin : Lucas fournira une ressource.
 
 ## Le concept du jeu
@@ -74,7 +75,7 @@ Une tour par joueur, un étage acheté à la fois. Chaque étage est un étage d
 - Au-dessus de chaque PNJ, une BillboardGui avec son niveau et son gain par seconde.
 - Cycle d'un poste : mettre l'objet → porte fermée, multiplicateur qui monte → DING → pièce « +X » qui s'envole.
 - **Tous les chiffres sont à équilibrer** (script de simulation économique prévu avant de les figer).
-- **Décision** : PNJ payés une fois à l'embauche (codé ainsi le 1er décembre, à confirmer par Lucas).
+- **Remplacé le 1er décembre** : plus de PNJ ni de postes par étage (voir « Décisions de Lucas » plus haut) ; la tour est une vitrine.
 
 ## La map du serveur (`map-serveur.html`)
 
