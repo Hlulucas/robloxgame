@@ -26,7 +26,9 @@ Le jeu se construit directement dans la place Studio « Faites chauffer n'import
 - Dans Studio : données dans `ServerStorage.VoxelLibraryData` / `TowerPropsData`, modèles dans `ServerStorage.VoxelProps`, constructeurs `ServerStorage.MapBuilder` et `ServerStorage.TowerBuilder` (étages modèles dans `ServerStorage.TowerFloors`, rig PNJ `ServerStorage.PNJ_Base`).
 
 **Gameplay codé (testé en jeu)**
-- `ServerScriptService.Main` démarre `Services/` : **DataService** (DataStore à verrou de session, sauvegarde auto, BindToClose ; ProfileStore n'a pas pu être installé car `raw.githubusercontent.com` n'est pas dans la liste blanche HTTP de l'Assistant Studio — même API, on pourra basculer), **PlotService** (une base par joueur à l'arrivée), **TowerService** (étages, embauche, améliorations, ascenseur, revenus passifs), **CookService** (cuisson à risque).
+- `ServerScriptService.Main` démarre `Services/` : **DataService** (DataStore à verrou de session, sauvegarde auto, BindToClose ; ProfileStore n'a pas pu être installé car `raw.githubusercontent.com` n'est pas dans la liste blanche HTTP de l'Assistant Studio — même API, on pourra basculer), **PlotService** (une base par joueur à l'arrivée), **TowerService** (étages, embauche, améliorations, ascenseur, revenus passifs, étagères), **CookService** (cuisson à risque), **ShopService** (boutique de la place).
+- **Boucle de jeu** : on achète les objets de sa zone à la boutique (stock par joueur, restock toutes les 5 min sur une horloge UTC commune, raretés Commun → Mythique, une zone se débloque quand on construit l'étage) → on les cuit au micro-ondes de l'étage (E, R pour changer d'objet) → STOP : l'objet cuit va sur **l'étagère de l'étage** (6 places, rapporte sa valeur toutes les 30 s ; étagère pleine = le moins bon est vendu, ou le nouveau s'il est moins bon). Nouveaux joueurs : 3 fourchettes offertes.
+- Les 30 objets sont des modèles Blender voxel (`blender/items_props.py`) rangés dans `ReplicatedStorage.Shared.Objets` (icônes 3D de la boutique + étagères). Fenêtre Boutique : `StarterGui.MenuBoutique` (kit Stud UI) + son `Controleur`.
 - Config partagée : `ReplicatedStorage.Shared.TowerConfig` (+ `Remotes`). Client : `StarterPlayerScripts.HudClient` (argent, revenu, notifications) et `CookClient` (interface de cuisson Stud UI : x en direct, valeur, mutation, STOP).
 - En Studio uniquement, le joueur démarre avec 10 milliards pour tout tester (`DEV_CASH_IN_STUDIO`).
 - L'ancien gameplay (arène voxel, vendeur, vitrine…) est **désactivé et rangé** dans `ServerStorage.AncienneMap` (rien n'est supprimé). **Ne pas publier** tant que la boutique / les objets cuits ne sont pas refaits.
@@ -106,10 +108,10 @@ Les maquettes HTML sont des références visuelles, pas du code Roblox. Pour les
 
 ## Prochaines étapes
 
-Fait le 1er décembre : Claude relié à Studio (MCP), map + tours modélisées, DataService, PlotService, TowerService (étages, embauche, améliorations, ascenseur, revenus), CookService (cuisson à risque, mutations, Clutch x3, explosion).
+Fait le 1er décembre : Claude relié à Studio (MCP), map + tours modélisées, DataService, PlotService, TowerService (étages, embauche, améliorations, ascenseur, revenus), CookService (cuisson à risque, mutations, Clutch x3, explosion), ShopService + étagères (objets par zone, raretés, restock, revenu passif).
 
 1. **Sauvegarder la place** (Ctrl+S dans Studio) après chaque session : c'est elle qui contient le code et la map.
-2. **Objets cuits** : les exposer sur des étagères (revenu passif) au lieu de les payer tout de suite, et la **boutique** commune avec restock (ShopService) qui vend les objets de chaque zone.
+2. **Index** des objets × mutations découverts, et un moyen de **vendre** les objets de l'étagère à la main.
 3. Remplir les **4 classements** (OrderedDataStore) et la **Commande du jour**.
 4. **Surtension globale** du Méga Micro-ondes (EventService) + Rebirth.
 5. Monétisation (Panic Save, Scanner, Surtension) — les produits existent déjà dans l'ancien jeu archivé.
