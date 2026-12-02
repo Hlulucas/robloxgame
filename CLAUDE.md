@@ -10,6 +10,38 @@ Contexte complet du projet, repris des premières conversations avec Claude (ses
 - Lucas ne peut pas laisser son PC allumé en permanence : tout le travail doit être commité et poussé sur GitHub (`Hlulucas/robloxgame`).
 - Le travail récent est sur la branche **`main-412c9f`** (la branche `main` est restée à l'ancien commit `c8f0dff`). Faire `git checkout main-412c9f` avant de commencer, ou fusionner cette branche dans `main` si Lucas le demande.
 
+## État au 1er décembre 2026 (Roblox Studio)
+
+Le jeu se construit directement dans la place Studio « Faites chauffer n'importe quoi au micro-ondes ! » (placeId `112838916897101`, groupe `230414465`). **Le code vit dans la place** (pas encore de Rojo) : ce qui suit dit où trouver chaque chose.
+
+**Map (fidèle à `map-serveur.html`, style voxel)** — `Workspace.MicrowaveIsland`
+- Île ronde en blocs de 12 studs (herbe en damier, falaise de terre), plage, lagon turquoise, 3 îlots, océan jusqu'à ±2400. **Murs invisibles** qui suivent le contour de l'herbe : plage, palmiers et îlots sont inaccessibles (testé).
+- Place centrale : Méga Micro-ondes (piédestal néon, canard géant), spawn, arche « MICROWAVE ANYTHING ! », boutique (vendeur, 5 présentoirs), kiosque Commande du jour, **4 classements** (Argent gagné, Robux dépensés, Rebirths, Record multiplicateur — encore vides).
+- 8 bases (`05_Bases/Base1..8`) : couleur d'accent, panneau, pad « Réclamer », contour fantôme du RDC, `TowerAnchor`.
+- **Texture** : tous les blocs = Plastic + MaterialVariant `Universal` (la texture stud de Lucas), y compris les modèles Blender.
+
+**Modèles 3D (Blender → voxels → blocs Studio)** — dossier `blender/` de ce dépôt
+- `voxel_props.py` (palmiers, parasols, transats, tour de sauveteur, bateau, bouée, château de sable, rochers, arbres, buissons, objets à cuire) et `tower_props.py` (mobilier des étages + chapeaux des PNJ) : modèles lisses → voxelisés → fusionnés en boîtes, exportés en JSON (`*.json`), reconstruits en Parts dans Studio puis fusionnés en CSG (≈2 000 pièces pour toute la map).
+- Lancer : `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python blender/voxel_props.py` avec `MWA_OUT` = dossier de sortie (le serveur MCP Blender ne trouve pas `blender.exe`).
+- Dans Studio : données dans `ServerStorage.VoxelLibraryData` / `TowerPropsData`, modèles dans `ServerStorage.VoxelProps`, constructeurs `ServerStorage.MapBuilder` et `ServerStorage.TowerBuilder` (étages modèles dans `ServerStorage.TowerFloors`, rig PNJ `ServerStorage.PNJ_Base`).
+
+**Gameplay codé (testé en jeu)**
+- `ServerScriptService.Main` démarre `Services/` : **DataService** (DataStore à verrou de session, sauvegarde auto, BindToClose ; ProfileStore n'a pas pu être installé car `raw.githubusercontent.com` n'est pas dans la liste blanche HTTP de l'Assistant Studio — même API, on pourra basculer), **PlotService** (une base par joueur à l'arrivée), **TowerService** (micro-ondes unique, étages vitrines, ascenseur, revenus), **CookService** (cuisson à risque), **ShopService** (boutique de la place), **MegaService** (manche du Méga).
+- **Boucle de jeu** : on achète les objets à la boutique (stock par joueur, restock toutes les 5 min sur une horloge UTC commune, raretés Commun → Mythique, la zone d'un étage se débloque quand on le construit) → on les cuit dans **l'unique micro-ondes du RDC** (E cuisiner, R changer d'objet parmi tout ce qu'on possède, F améliorer / évoluer) → STOP : l'objet cuit va dans **la vitrine de l'étage de sa zone** (étagère murale 6 places + socles : 9 places au RDC, 10 aux étages ; rapporte sa valeur toutes les 30 s ; vitrine pleine = le moins bon est vendu, ou le nouveau s'il est moins bon). Nouveaux joueurs : 3 fourchettes offertes.
+- **Micro-ondes** : Nv.1 → Nv.5 dans une gamme, puis il **évolue** dans la gamme suivante (Classique → Acier givré → Or fusion → Plasma → Nucléaire → Quantique) et change de modèle. **Construire l'étage k demande la gamme k.** Les étages ne contiennent plus aucun four, seulement la vitrine.
+- **Manche du Méga Micro-ondes** (`Services/MegaService`, réglages `TowerConfig.MEGA`) : **toutes les 10 min** (60 s après le lancement en Studio pour tester), le Méga s'ouvre 25 s, chacun y met son meilleur objet, un seul multiplicateur pour tout le serveur, chacun retire avec STOP ; BOUM = objets perdus + projection ; le dernier sorti avant le BOUM est **Roi du Méga** (+100 %, à partir de 2 joueurs). Tableau en direct au-dessus du Méga. Sert à tester le concept v2 (doc « Concept v2 (pour le call) »).
+- Les 30 objets sont des modèles Blender voxel (`blender/items_props.py`) rangés dans `ReplicatedStorage.Shared.Objets` (icônes 3D de la boutique + étagères). Fenêtre Boutique : `StarterGui.MenuBoutique` (kit Stud UI) + son `Controleur`.
+- Config partagée : `ReplicatedStorage.Shared.TowerConfig` (+ `Remotes`). Client : `StarterPlayerScripts.HudClient` (argent, revenu, notifications) et `CookClient` (interface de cuisson Stud UI : x en direct, valeur, mutation, STOP).
+- En Studio uniquement, le joueur démarre avec 10 milliards pour tout tester (`DEV_CASH_IN_STUDIO`).
+- L'ancien gameplay (arène voxel, vendeur, vitrine…) est **désactivé et rangé** dans `ServerStorage.AncienneMap` (rien n'est supprimé). **Ne pas publier** tant que la boutique / les objets cuits ne sont pas refaits.
+
+**Décisions de Lucas (1er décembre)**
+- **Fin du côté « tycoon »** (après discussion avec MAZE) : **la tour sert uniquement à exposer les objets cuits**, **un seul micro-ondes au RDC** pour l'instant (peut-être plus tard), **plus de PNJ ni d'embauche**.
+- **Le micro-ondes s'améliore** : 4 améliorations par gamme (Nv.1 → Nv.5 : gains ×1 → ×4,5, il explose plus tard), puis évolution vers une gamme plus forte.
+- **Chaque zone débloque ses propres objets**, sur le thème de la zone (5 objets par étage dans `TowerConfig`, ex. Chambre froide : glaçon géant, poisson surgelé, bâtonnet glacé, pingouin en peluche, boule de neige).
+- **Manche du Méga Micro-ondes espacée** : une toutes les 10 minutes.
+- Les **VFX** sont gardés pour la fin : Lucas fournira une ressource.
+
 ## Le concept du jeu
 
 **Microwave Anything!** est un « crash game » humoristique : on met des objets absurdes au micro-ondes, un multiplicateur monte pendant la cuisson, et il faut appuyer sur STOP avant l'explosion.
@@ -43,7 +75,7 @@ Une tour par joueur, un étage acheté à la fois. Chaque étage est un étage d
 - Au-dessus de chaque PNJ, une BillboardGui avec son niveau et son gain par seconde.
 - Cycle d'un poste : mettre l'objet → porte fermée, multiplicateur qui monte → DING → pièce « +X » qui s'envole.
 - **Tous les chiffres sont à équilibrer** (script de simulation économique prévu avant de les figer).
-- **Décision ouverte** : PNJ payés une fois à l'embauche, ou salaire en continu ?
+- **Remplacé le 1er décembre** : plus de PNJ ni de postes par étage (voir « Décisions de Lucas » plus haut) ; la tour est une vitrine.
 
 ## La map du serveur (`map-serveur.html`)
 
@@ -89,9 +121,13 @@ Les maquettes HTML sont des références visuelles, pas du code Roblox. Pour les
 
 ## Prochaines étapes
 
-1. **Relier Claude à Roblox Studio**, depuis une session qui tourne sur le PC de Lucas (pas dans le cloud) : installer le serveur MCP officiel de Roblox pour Studio (vérifier la procédure à jour), et/ou Rojo pour synchroniser le code du dépôt dans Studio.
-2. Créer la structure du projet Rojo : `default.project.json`, `src/server`, `src/client`, `src/shared` (config des étages, objets, mutations, prix).
-3. Coder le MVP dans l'ordre : CookService + prototype de cuisson → DataService → PlotService → ShopService → EconomyService (PNJ) → EventService → MonetizationService.
-4. Script de simulation pour équilibrer l'économie avant de figer les prix.
-5. Modélisation : micro-ondes, objets, tour et map (Parts dans Studio, Blender ou Creator Store).
-6. Marketing : miniatures, icône, clips TikTok de 12 s.
+Fait le 1er décembre : Claude relié à Studio (MCP), map + tours modélisées, DataService, PlotService, TowerService (étages, embauche, améliorations, ascenseur, revenus), CookService (cuisson à risque, mutations, Clutch x3, explosion), ShopService + étagères (objets par zone, raretés, restock, revenu passif).
+
+1. **Sauvegarder la place** (Ctrl+S dans Studio) après chaque session : c'est elle qui contient le code et la map.
+2. **Index** des objets × mutations découverts, et un moyen de **vendre** les objets de l'étagère à la main.
+3. Remplir les **4 classements** (OrderedDataStore) et la **Commande du jour**.
+4. **Surtension globale** du Méga Micro-ondes (EventService) + Rebirth.
+5. Monétisation (Panic Save, Scanner, Surtension) — les produits existent déjà dans l'ancien jeu archivé.
+6. Mettre le code sous **Rojo** (`src/server`, `src/client`, `src/shared`) pour qu'il soit versionné ici.
+7. Script de simulation pour équilibrer l'économie avant de figer les prix.
+8. VFX (avec la ressource de Lucas), puis marketing : miniatures, icône, clips TikTok de 12 s.
