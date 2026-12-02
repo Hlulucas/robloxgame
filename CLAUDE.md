@@ -67,6 +67,17 @@ Services côté serveur : **CookService** (cuisson à risque, mutations), **Data
 
 Planning initial : 4 semaines, travail réparti entre les deux développeurs. Un document « Plan technique Roblox (Luau) » avait été rédigé dans la toute première conversation, mais il n'est pas dans le dépôt.
 
+## ForgeGUI (génération d'assets)
+
+ForgeGUI est un serveur MCP en ligne qui génère des assets pour Roblox : images et GUI, modèles 3D (avec rig et animation), effets sonores, musique, et publication directe sur Roblox.
+
+- Il est déclaré dans `.mcp.json` à la racine du dépôt. **La clé n'est jamais écrite dans le dépôt.** Le fichier envoie `Bearer ${FORGEGUI_API_KEY:-proxy-injected}`.
+- **Sessions cloud** (environnement « RobloxGame ») : la clé est enregistrée comme secret réseau pour l'hôte `azyjlkhpdgafuobyxoax.supabase.co`. Le proxy remplace l'en-tête `Authorization` tout seul, rien d'autre à faire.
+- **Session sur le PC de Lucas** : définir la variable d'environnement `FORGEGUI_API_KEY` avec la clé avant de lancer Claude Code. Autre option : le plugin officiel (`claude plugin marketplace add elwinhe/forgegui-plugins`, `claude plugin install mcp@forgegui`, puis `/plugin configure mcp@forgegui`), mais il faut alors retirer le serveur `forgegui` de `.mcp.json` pour ne pas l'avoir en double.
+- Les clés se créent sur https://forgegui.com (Profil → MCP API keys).
+- **Coûts** : `library_search`, `generation_status`, `generation_list`, `project_list` et les lectures sont gratuits. Les outils `generation_*`, `remove_background`, `enhance_prompt`, etc. **dépensent des crédits ForgeGUI** : demander l'accord de Lucas avant chaque génération payante. En cas de `insufficient_credits`, le dire en une phrase avec le lien https://forgegui.com/plans et arrêter.
+- ForgeGUI ne pilote pas Roblox Studio : c'est une connexion séparée (serveur MCP de Studio).
+
 ## Fichiers du dépôt
 
 - `map-serveur.html` — maquette 3D (three.js) de la map du serveur. Publiée : https://claude.ai/artifact/LqCEkKdaqpiV4hA1c3miYz
