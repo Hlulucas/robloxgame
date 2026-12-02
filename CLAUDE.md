@@ -42,6 +42,32 @@ Le jeu se construit directement dans la place Studio « Faites chauffer n'import
 - **Manche du Méga Micro-ondes espacée** : une toutes les 10 minutes.
 - Les **VFX** sont gardés pour la fin : Lucas fournira une ressource.
 
+## État au 2 décembre 2026 : machine à objets et tirage
+
+La place a beaucoup avancé directement dans Studio (hors de ce dépôt) : la boutique de la place est remplacée par **une machine à objets dans chaque base** (`Services/MachineService`), et il y a maintenant des quêtes, des rebirths, un inventaire en main avec une hotbar, un pack de départ en Robux, des classements, et beaucoup de menus Stud UI (`MenuGauche`, `MenuIndex`, `MenuVitrine`, `MenuQuetes`, `MenuRebirth`, `MenuRobux`…). La place est la référence : la lire avant de coder.
+
+**Tirage d'objets (demande de Lucas du 2 décembre)** : une révélation à l'écran de plus en plus spectaculaire avec la rareté, et pour un Mythique, l'avatar du joueur en géant au centre de la map. Les scripts sont copiés dans `studio/` (instantané, la place reste la référence).
+- **Machine** (`MachineService`) : E sur le bouton au sol, **clic sur le cube**, ou le bouton **ENCORE** de l'écran (`Remotes.MachineEncore`, à moins de `MACHINE.EncoreRange` = 45 studs de sa machine). Le serveur tire, garde l'objet et envoie `MachineRoll(machine, keys, pool, userId, { New, Best, Pity })`.
+- **Garantie** : un Légendaire ou mieux au moins une fois tous les 40 objets (`MACHINE.Pity`, `Data.Pity`, attribut joueur `Garantie`). `Data.Seen` retient les objets déjà tirés (badge « NOUVEAU ! »). Les **chances** (`C.MachineOdds()`) sont toujours affichées sur l'écran du tirage.
+- **Durées** : `MACHINE.Reveal = { 2.9, 3.1, 4.5, 6.0, 9.4 }` secondes selon la meilleure rareté (délai serveur + moment où l'inventaire se met à jour). Le client suit `TirageConfig.Spin` / `Tell`.
+- **Écran du tirage** (`StarterPlayerScripts.MachineClient` > `Ecran`) : un micro-ondes Stud UI monte, des silhouettes noires tournent sur le plateau, le compte à rebours bipe ; à partir d'Épique la lumière **trahit la rareté** (couleur, scintillement, tremblement, étincelles, éclairs). DING, la porte s'ouvre :
+  - Commun / Rare : pop, étincelles, onde ;
+  - Épique : flash blanc, rayons violets, onde de choc, confettis, caméra qui tremble, « ÉPIQUE ! » ;
+  - Légendaire : images d'impact noir / blanc / or, entailles, rayons dorés, titre lettre par lettre, fanfare, pluie d'étoiles ;
+  - Mythique : écran noir, le micro-ondes est aspiré dans un orbe qui se charge (éclairs, particules aspirées), implosion, explosion, images d'impact inversées, écran fissuré, rayons et titre arc-en-ciel, puis cinématique.
+  - Une touche passe l'animation (pas le Mythique). Les cartes s'affichent avec rareté, nom, valeur et « NOUVEAU ! », puis ENCORE (prix ou tirages gratuits) / OK. Fermeture automatique après 8 s (14 s pour Légendaire et plus).
+- **Mythique** (`Services/MythiqueService` + `MachineClient.Mythique`) : 7,8 s après le tirage (`MACHINE.MythicDelay`), l'avatar du joueur (`CreateHumanoidModelFromUserId`, ×7,5, environ 43 studs) apparaît sur un disque lumineux au-dessus de la fontaine, tourné vers sa base, avec l'objet qui tourne au-dessus de sa tête. Il fait l'emote cheer puis danse pendant 16 s (`MythicDuration`). Tous les joueurs voient l'éclair tombé du ciel, les ondes au sol, le pilier de lumière, les étoiles, les confettis, la plaque arc-en-ciel, la bannière et le message dans le chat. Le joueur qui a tiré a droit à une **cinématique** caméra avec bandes noires. Un seul géant à la fois (file de 3).
+- Les autres joueurs près d'une machine voient la révélation 3D au-dessus du cube, avec un pilier de lumière pour Légendaire et plus.
+- **Assets** : `ReplicatedStorage.Shared.TirageConfig`. Textures VFX = masques blancs faits en Python (`tools/vfx/make_vfx.py` → `assets/vfx/*.png`), **pas encore envoyées sur Roblox** : Studio refuse tant que le dossier d'envoi n'est pas autorisé (Assistant → Settings → MCP Permissions). En attendant, `T.Tex()` utilise des textures intégrées (étincelles Roblox, soleil Stud UI), et les éclairs, anneaux, fissures et vitesse restent invisibles. Une fois les ids obtenus, il suffit de remplir `T.Textures`.
+- **Sons** : ForgeGUI refuse la génération de sons avec l'abonnement actuel (`paid_generation_required`). Ce sont donc des sons gratuits de la bibliothèque Roblox (APM, Pro Sound Effects et quelques uploads publics), choisis sur leur description, à écouter et changer dans `T.Sons`.
+- **Testé en jeu dans Studio** : tirage réel (Commun), Épique, Légendaire à 2 objets, Mythique complet (écran, géant, cinématique, retour à la normale), sans erreur dans la console.
+
+**Pièges Studio MCP vus ce jour-là**
+- `execute_luau` charge **sa propre copie** des ModuleScripts : appeler `PlotService.Assign` depuis l'outil ne change pas l'état du vrai jeu. Pour tester, passer par les RemoteEvents (ils sont partagés).
+- `execute_luau` remet `CameraType` sur Custom après chaque appel.
+- Streaming activé : un modèle créé puis envoyé tout de suite dans un RemoteEvent arrive à `nil` chez le client. Attendre un peu côté serveur, et faire attendre le modèle côté client.
+- Un personnage hors du workspace n'a pas ses articulations calculées : sa boîte englobante est fausse. Le mesurer dans le workspace.
+
 ## Le concept du jeu
 
 **Microwave Anything!** est un « crash game » humoristique : on met des objets absurdes au micro-ondes, un multiplicateur monte pendant la cuisson, et il faut appuyer sur STOP avant l'explosion.
@@ -109,13 +135,16 @@ ForgeGUI est un serveur MCP en ligne qui génère des assets pour Roblox : image
 - Les clés se créent sur https://forgegui.com (Profil → MCP API keys).
 - **Coûts** : `library_search`, `generation_status`, `generation_list`, `project_list` et les lectures sont gratuits. Les outils `generation_*`, `remove_background`, `enhance_prompt`, etc. **dépensent des crédits ForgeGUI** : demander l'accord de Lucas avant chaque génération payante. En cas de `insufficient_credits`, le dire en une phrase avec le lien https://forgegui.com/plans et arrêter.
 - ForgeGUI ne pilote pas Roblox Studio : c'est une connexion séparée (serveur MCP de Studio).
+- État au 2 décembre : l'abonnement actuel bloque la **génération de sons** (`paid_generation_required`), et aucune connexion de publication Roblox n'est configurée (`publication_connections_list` vide). Les assets passent donc par Studio (`open_cloud_invoke` sur `/assets/v1/assets`, au nom de l'utilisateur 478686713), à condition que le dossier soit autorisé dans les permissions MCP de l'Assistant.
 
 ## Fichiers du dépôt
 
 - `map-serveur.html` — maquette 3D (three.js) de la map du serveur. Publiée : https://claude.ai/artifact/LqCEkKdaqpiV4hA1c3miYz
 - `tour-micro-ondes.html` — maquette 3D de la Tour Micro-ondes v2. Publiée : https://claude.ai/artifact/3e8sdgBHiMGXm3uf9TPGtf
 - `map-microwave-anything.html` — toute première maquette (rue de 8 bases autour d'un méga micro-ondes), gardée pour l'historique. Publiée : https://claude.ai/artifact/96SCa9BshmVPmG2nF3akEQ
-- Captures PNG : `map-serveur*.png`, `tour-micro-ondes*.png`, `microwave-anything-*.png`.
+- Captures PNG : `map-serveur*.png`, `tour-micro-ondes*.png`, `microwave-anything-*.png`, `captures/tirage-*.jpg` (le tirage en jeu).
+- `studio/` — copie des scripts du tirage tels qu'ils sont dans la place (`MythiqueService`, `TirageConfig`, `MachineClient` et ses modules `Fx`, `Ecran`, `Mythique`).
+- `assets/vfx/*.png` — les 19 textures VFX (masques blancs) ; `tools/vfx/make_vfx.py` les régénère (`python tools/vfx/make_vfx.py assets/vfx`, numpy + Pillow).
 
 Les maquettes HTML sont des références visuelles, pas du code Roblox. Pour les republier depuis une autre conversation, passer l'URL de l'artifact au publish.
 
@@ -124,6 +153,10 @@ Les maquettes HTML sont des références visuelles, pas du code Roblox. Pour les
 Fait le 1er décembre : Claude relié à Studio (MCP), map + tours modélisées, DataService, PlotService, TowerService (étages, embauche, améliorations, ascenseur, revenus), CookService (cuisson à risque, mutations, Clutch x3, explosion), ShopService + étagères (objets par zone, raretés, restock, revenu passif).
 
 1. **Sauvegarder la place** (Ctrl+S dans Studio) après chaque session : c'est elle qui contient le code et la map.
+1. **Tirage** :
+   - autoriser le dossier d'envoi dans Studio, envoyer les 19 textures de `assets/vfx` et remplir `TirageConfig.Textures` ;
+   - écouter les sons et remplacer ceux qui ne vont pas (`TirageConfig.Sons`) ;
+   - le pack de départ vend des **tirages gratuits contre des Robux** : c'est un objet aléatoire payant au sens des règles Roblox. Il faut afficher les chances avant l'achat et bloquer l'offre quand `PolicyService:GetPolicyInfoForPlayerAsync().ArePaidRandomItemsRestricted` est vrai.
 2. **Index** des objets × mutations découverts, et un moyen de **vendre** les objets de l'étagère à la main.
 3. Remplir les **4 classements** (OrderedDataStore) et la **Commande du jour**.
 4. **Surtension globale** du Méga Micro-ondes (EventService) + Rebirth.
