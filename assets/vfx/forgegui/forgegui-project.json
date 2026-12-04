@@ -1,0 +1,112 @@
+{
+  "version": 2,
+  "project": "Microwave Anything!",
+  "game_style": "roblox",
+  "art_direction": "Bright cartoon simulator, voxel props with the Universal stud texture, chunky Stud UI (3D stud buttons, glass windows), neon VFX tinted by rarity (Commun grey, Rare blue, Epique purple, Legendaire gold, Mythique pink).",
+  "palette": [
+    "#C8CDD7",
+    "#46A0FF",
+    "#B46EFF",
+    "#FFC828",
+    "#FF46A0"
+  ],
+  "material_language": "Plastic + MaterialVariant Universal on blocks, Neon for glow",
+  "run_id": "f4b8739b-5b31-4913-a869-8653dfb9d90d",
+  "place": {
+    "universe_id": "10780064843",
+    "place_id": "112838916897101",
+    "owner": "group 230414465"
+  },
+  "decisions": [
+    {
+      "topic": "spend",
+      "value": "paid generation authorized, ~10,000 ForgeGUI credits available, no hard cap named",
+      "date": "2026-12-02",
+      "by": "user"
+    },
+    {
+      "topic": "feature",
+      "value": "machine pull reveal on screen, rarity-tiered animations (Epique+ stronger), Mythique = big server event at map centre with the player's giant avatar; TikTok VFX as inspiration only",
+      "date": "2026-12-02",
+      "by": "user"
+    },
+    {
+      "topic": "vfx_textures",
+      "value": "procedural white alpha masks (scratchpad/vfx/make_vfx.py), tinted in Roblox",
+      "date": "2026-12-02",
+      "by": "claude"
+    },
+    {
+      "topic": "import_route",
+      "value": "no ForgeGUI Roblox connection; upload through Studio open_cloud_invoke (needs the uploads folder approved in Studio MCP Permissions)",
+      "date": "2026-12-02",
+      "by": "claude"
+    },
+    {
+      "topic": "import_route",
+      "value": "uploads folder approved; Studio open_cloud_invoke, creator groupId 230414465 (tested, approved)",
+      "date": "2026-12-04",
+      "by": "user"
+    }
+  ],
+  "assets": [
+    {
+      "name": "runes",
+      "kind": "image",
+      "tool": "generation_image",
+      "request_id": "mwa-vfx-runes-v2",
+      "job_id": "95f71f31-f350-4468-beff-89b683213d8a",
+      "status": "failed (refunded)"
+    },
+    {
+      "name": "orbe_epique",
+      "kind": "image",
+      "tool": "generation_image",
+      "request_id": "mwa-vfx-orbe-epique-v1",
+      "job_id": "a4cd5020-869a-4a5a-92c4-6d6532223a50",
+      "status": "installed",
+      "roblox_asset_id": "77073594268115",
+      "used_by": "ReplicatedStorage.Shared.FxKit"
+    },
+    {
+      "name": "soleil_legendaire",
+      "kind": "image",
+      "tool": "generation_image",
+      "request_id": "mwa-vfx-soleil-legendaire-v1",
+      "job_id": "31587e8a-2145-48ca-aea9-2ed7a70bfec5",
+      "status": "installed",
+      "roblox_asset_id": "133871167962983",
+      "used_by": "ReplicatedStorage.Shared.FxKit"
+    },
+    {
+      "name": "impact",
+      "kind": "image",
+      "tool": "generation_image",
+      "request_id": "mwa-vfx-impact-v1",
+      "job_id": "6095ae57-da6d-43dd-b27f-ed0867cd1443",
+      "status": "installed",
+      "roblox_asset_id": "88242426537379",
+      "used_by": "ReplicatedStorage.Shared.FxKit"
+    },
+    {
+      "name": "nova_mythique",
+      "kind": "image",
+      "tool": "generation_image",
+      "request_id": "mwa-vfx-nova-mythique-v1",
+      "job_id": "72e45909-fc76-45c7-81b4-7c33a65e2dcc",
+      "status": "installed",
+      "roblox_asset_id": "111314351436173",
+      "used_by": "ReplicatedStorage.Shared.FxKit"
+    },
+    {
+      "name": "runes",
+      "kind": "image",
+      "tool": "generation_image",
+      "request_id": "mwa-vfx-runes-noir-v1",
+      "job_id": "67324c8f-d676-4fe7-8cf5-d19f3117bf6b",
+      "status": "installed",
+      "roblox_asset_id": "84258849152075",
+      "used_by": "ReplicatedStorage.Shared.FxKit"
+    }
+  ]
+}

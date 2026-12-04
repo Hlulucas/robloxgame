@@ -80,8 +80,16 @@ La plupart des points étaient déjà faits dans la place (par une autre session
   - Menu de gauche bloqué à 30 % au lancement (`MenusClient`, fonction `fit`).
   - Starter Pack : argent + Couverts jumeaux, 49 Robux, plus de tirages gratuits.
   - Faces superposées : murets des bases, pieds des classements, barreaux de l'arène, panneaux du micro-ondes (`TowerBuilder.microwave`). Étiquettes des objets remontées.
+- **Tester les effets** : panneau Admin (F2 ou la tuile Admin), onglet **VFX** : un bouton par rareté fait un vrai tirage gratuit avec son animation complète (`MachineService.TestPull`), plus « TÊTE GÉANTE AU CENTRE » et « EXPLOSION MICRO-ONDES ». Un nouveau tirage est refusé tant que le spectacle d'un Légendaire ou d'un Mythique n'est pas fini.
+- **VFX sur mesure (ForgeGUI)**, envoyés au nom du groupe, images et script de nettoyage dans `assets/vfx/forgegui/` :
+  - une signature par rareté dans `FxKit.Burst` : Épique = anneau d'éclairs violets, Légendaire = soleil doré, Mythique = flammes rose / violet / cyan. Les couches blanches sont baissées pour laisser voir ces couleurs (`COLOURED`, `Raw`) ;
+  - `Cinematique` : la caméra recule d'un coup à partir d'Épique, le flash est plus court, la colonne de lumière passe derrière le joueur qui porte l'objet ;
+  - `Mythique` : couronne de flammes derrière la tête géante, cercle de runes au sol, confettis de cinq couleurs. La tête arrive après le spectacle (`TowerConfig.MACHINE.MythicDelay` = 14,6 s) ;
+  - `FxKit` précharge ses textures au lancement, sinon le premier effet d'un joueur est invisible.
+- **Envoyer une image sur Roblox** : `open_cloud_invoke` POST `/assets/v1/assets`, créateur `groupId` 230414465, fichier dans le dossier autorisé dans Studio (Assistant > MCP Permissions), puis lire l'opération pour avoir l'identifiant.
+- **ForgeGUI, leçons** : appeler `generation_image` sans `run_id` ni `game_style`. `type: mixed` donne un fond transparent avec un liseré vert (à nettoyer avec `clean_forgegui.py`). Pour un dessin blanc lumineux : `type: icon_gfx` sur fond noir, puis la luminosité devient la transparence.
 - **À savoir** : le paquet VFX du Workspace (239 pièces, 300 émetteurs actifs, sous l'île) tourne en permanence. À ranger dans `ServerStorage` si Lucas est d'accord.
-- Le dossier `studio/` date du 2 décembre : `MythiqueService`, `TirageConfig` et `MachineClient` ont changé depuis dans la place.
+- Le dossier `studio/` date du 2 décembre : `MythiqueService`, `TirageConfig`, `MachineClient` (et ses modules) ont changé depuis dans la place, et `FxKit` n'y est pas. La place Studio fait référence.
 
 ## Le concept du jeu
 
