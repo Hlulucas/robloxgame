@@ -68,6 +68,21 @@ La place a beaucoup avancé directement dans Studio (hors de ce dépôt) : la bo
 - Streaming activé : un modèle créé puis envoyé tout de suite dans un RemoteEvent arrive à `nil` chez le client. Attendre un peu côté serveur, et faire attendre le modèle côté client.
 - Un personnage hors du workspace n'a pas ses articulations calculées : sa boîte englobante est fausse. Le mesurer dans le workspace.
 
+## État au 4 décembre 2026 : liste de refonte de Lucas
+
+La plupart des points étaient déjà faits dans la place (par une autre session ou MAZE). Contrôle point par point, en jeu :
+- **Déjà en place** : machine grise de 12 × 3 × 3,5 (texture Universal), micro-ondes dans les bases, objets qui flottent 1 à 1,4 stud au-dessus des plots, icône $ du stand de vente, Mythique = seulement la tête du joueur qui tourne avec l'objet, sons de micro-ondes remplacés, `+$/s` en bas à gauche, contour des icônes (`Shared.ContourObjet`), polices Stud UI partout, panneau « TA BASE RAPPORTE » (`QuitterClient`), bouton doré masqué après la récompense de groupe (lu dans le code, pas testé).
+- **Corrigé le 4 décembre** :
+  - **VFX invisibles** : les 20 textures de `Shared.FxKit` appartiennent au compte `xdyzzerde` et le jeu (groupe 230414465) n'a pas le droit de les charger. `FxKit` utilise maintenant des textures publiques du paquet VFX posé dans le Workspace. Si `xdyzzerde` partage l'accès avec l'expérience : `USE_ORIGINALS = true` en haut du module.
+  - Intensité des effets réglée (`GAIN`, couches passées derrière l'objet quand la caméra est proche) ; les panneaux d'amélioration sont cachés pendant la cinématique du tirage.
+  - **Gains hors-ligne** : ils n'étaient pas payés. Maintenant `Data.LastSeen` + `TowerService.payOffline`, au taux affiché en quittant, plafond 8 h (`C.OFFLINE`).
+  - **Petits revenus à $0** : l'arrondi par seconde mangeait les centimes (un objet à $0,70/s rapportait $0). `DataService.AddCash` les reporte.
+  - Menu de gauche bloqué à 30 % au lancement (`MenusClient`, fonction `fit`).
+  - Starter Pack : argent + Couverts jumeaux, 49 Robux, plus de tirages gratuits.
+  - Faces superposées : murets des bases, pieds des classements, barreaux de l'arène, panneaux du micro-ondes (`TowerBuilder.microwave`). Étiquettes des objets remontées.
+- **À savoir** : le paquet VFX du Workspace (239 pièces, 300 émetteurs actifs, sous l'île) tourne en permanence. À ranger dans `ServerStorage` si Lucas est d'accord.
+- Le dossier `studio/` date du 2 décembre : `MythiqueService`, `TirageConfig` et `MachineClient` ont changé depuis dans la place.
+
 ## Le concept du jeu
 
 **Microwave Anything!** est un « crash game » humoristique : on met des objets absurdes au micro-ondes, un multiplicateur monte pendant la cuisson, et il faut appuyer sur STOP avant l'explosion.
@@ -135,7 +150,7 @@ ForgeGUI est un serveur MCP en ligne qui génère des assets pour Roblox : image
 - Les clés se créent sur https://forgegui.com (Profil → MCP API keys).
 - **Coûts** : `library_search`, `generation_status`, `generation_list`, `project_list` et les lectures sont gratuits. Les outils `generation_*`, `remove_background`, `enhance_prompt`, etc. **dépensent des crédits ForgeGUI** : demander l'accord de Lucas avant chaque génération payante. En cas de `insufficient_credits`, le dire en une phrase avec le lien https://forgegui.com/plans et arrêter.
 - ForgeGUI ne pilote pas Roblox Studio : c'est une connexion séparée (serveur MCP de Studio).
-- État au 2 décembre : l'abonnement actuel bloque la **génération de sons** (`paid_generation_required`), et aucune connexion de publication Roblox n'est configurée (`publication_connections_list` vide). Les assets passent donc par Studio (`open_cloud_invoke` sur `/assets/v1/assets`, au nom de l'utilisateur 478686713), à condition que le dossier soit autorisé dans les permissions MCP de l'Assistant.
+- État au 2 décembre : l'abonnement actuel bloque la **génération de sons** (`paid_generation_required`), et aucune connexion de publication Roblox n'est configurée (`publication_connections_list` vide). Les assets passent donc par Studio (`open_cloud_invoke` sur `/assets/v1/assets`, au nom du **groupe 230414465**, propriétaire du jeu : une image envoyée par un compte personnel est refusée par l'expérience), à condition que le dossier soit autorisé dans les permissions MCP de l'Assistant.
 
 ## Fichiers du dépôt
 
@@ -154,9 +169,9 @@ Fait le 1er décembre : Claude relié à Studio (MCP), map + tours modélisées,
 
 1. **Sauvegarder la place** (Ctrl+S dans Studio) après chaque session : c'est elle qui contient le code et la map.
 1. **Tirage** :
-   - autoriser le dossier d'envoi dans Studio, envoyer les 19 textures de `assets/vfx` et remplir `TirageConfig.Textures` ;
+   - pour de nouvelles textures (ForgeGUI ou `assets/vfx`) : autoriser le dossier d'envoi dans Studio et envoyer au nom du groupe 230414465 ;
    - écouter les sons et remplacer ceux qui ne vont pas (`TirageConfig.Sons`) ;
-   - le pack de départ vend des **tirages gratuits contre des Robux** : c'est un objet aléatoire payant au sens des règles Roblox. Il faut afficher les chances avant l'achat et bloquer l'offre quand `PolicyService:GetPolicyInfoForPlayerAsync().ArePaidRandomItemsRestricted` est vrai.
+   - ne pas revendre de tirages contre des Robux : c'est un objet aléatoire payant au sens des règles Roblox (retiré du Starter Pack le 4 décembre).
 2. **Index** des objets × mutations découverts, et un moyen de **vendre** les objets de l'étagère à la main.
 3. Remplir les **4 classements** (OrderedDataStore) et la **Commande du jour**.
 4. **Surtension globale** du Méga Micro-ondes (EventService) + Rebirth.
