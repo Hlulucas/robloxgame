@@ -86,6 +86,10 @@ La plupart des points étaient déjà faits dans la place (par une autre session
   - `Cinematique` : la caméra recule d'un coup à partir d'Épique, le flash est plus court, la colonne de lumière passe derrière le joueur qui porte l'objet ;
   - `Mythique` : couronne de flammes derrière la tête géante, cercle de runes au sol, confettis de cinq couleurs. La tête arrive après le spectacle (`TowerConfig.MACHINE.MythicDelay` = 14,6 s) ;
   - `FxKit` précharge ses textures au lancement, sinon le premier effet d'un joueur est invisible.
+- **Objets 3D Tripo (8 modèles, environ 200 crédits)** : les « objets collés » (deux objets posés l'un sur l'autre) les plus rares ont un vrai modèle : Trône cosmique `6-5`, Marteau de Thor `6-4`, Canette rebondissante `2-5`, Fourchette aimantée `4-5`, Couverts jumeaux `1-5`, Porte-bonheur `3-4`, Cuisine folle `5-4`, Robot grille-pain `5-2`.
+  - Méthode (dossier `assets/tripo/`) : Tripo texte → 3D (HD v3.1, texture 2K, environ 25 crédits) → `voxeliser.py` (cubes, une pièce par couleur, retouches dans `recettes.sh`) → envoi du GLB sur Roblox au nom du groupe → `installer.luau` dans Studio (Plastic + texture stud `Universal`, face vers -Z, pivot au centre).
+  - Les anciens objets sont dans `ServerStorage.AnciensObjets_Collages`.
+  - **À faire avec Blender** : Coffre-fort `4-2` et Lampe magique `6-1`, encore en objets collés. `voxeliser.py` accepte aussi un GLB exporté de Blender.
 - **Envoyer une image sur Roblox** : `open_cloud_invoke` POST `/assets/v1/assets`, créateur `groupId` 230414465, fichier dans le dossier autorisé dans Studio (Assistant > MCP Permissions), puis lire l'opération pour avoir l'identifiant.
 - **ForgeGUI, leçons** : appeler `generation_image` sans `run_id` ni `game_style`. `type: mixed` donne un fond transparent avec un liseré vert (à nettoyer avec `clean_forgegui.py`). Pour un dessin blanc lumineux : `type: icon_gfx` sur fond noir, puis la luminosité devient la transparence.
 - **À savoir** : le paquet VFX du Workspace (239 pièces, 300 émetteurs actifs, sous l'île) tourne en permanence. À ranger dans `ServerStorage` si Lucas est d'accord.

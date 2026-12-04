@@ -1,0 +1,13 @@
+{
+  "note": "Tripo Studio, HD v3.1, 2K texture, about 25 credits each (reference price, not an account statement)",
+  "models": [
+    { "item": "6-5 Trone cosmique", "file": "trone", "tripo_model": "01a242e2-3b00-7da8-9085-2aff5f2382e6", "roblox_asset": "121184509636545" },
+    { "item": "6-4 Marteau de Thor", "file": "marteau", "tripo_model": "01a242e5-1797-7057-ae04-1f7717059845", "roblox_asset": "115281647245932" },
+    { "item": "2-5 Canette rebondissante", "file": "canette", "tripo_model": "01a242e7-1248-7dd5-a32b-0d1b1dcbbc39", "roblox_asset": "74585663865044" },
+    { "item": "4-5 Fourchette aimantee", "file": "fourchette", "tripo_model": "01a242e8-70b0-76b4-8707-5d22c50dc459", "roblox_asset": "91970913331178" },
+    { "item": "1-5 Couverts jumeaux", "file": "couverts", "tripo_model": "01a242ea-70c3-7e17-b15a-1b80202db811", "roblox_asset": "82254287978041" },
+    { "item": "3-4 Porte-bonheur", "file": "bonheur", "tripo_model": "01a242eb-c4b8-7ada-87c3-544dec9ab4cf", "roblox_asset": "95570396071700" },
+    { "item": "5-4 Cuisine folle", "file": "cuisine", "tripo_model": "01a242ed-3c41-7dd1-9dde-6ea83d39d59e", "roblox_asset": "102800478141526" },
+    { "item": "5-2 Robot grille-pain", "file": "robot", "tripo_model": "01a242ee-9ecb-789f-ad6e-3ba2d9a26a68", "roblox_asset": "134808523490668" }
+  ]
+}
