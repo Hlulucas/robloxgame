@@ -100,7 +100,7 @@ La plupart des points étaient déjà faits dans la place (par une autre session
 - **Envoyer une image sur Roblox** : `open_cloud_invoke` POST `/assets/v1/assets`, créateur `groupId` 230414465, fichier dans le dossier autorisé dans Studio (Assistant > MCP Permissions), puis lire l'opération pour avoir l'identifiant.
 - **ForgeGUI, leçons** : appeler `generation_image` sans `run_id` ni `game_style`. `type: mixed` donne un fond transparent avec un liseré vert (à nettoyer avec `clean_forgegui.py`). Pour un dessin blanc lumineux : `type: icon_gfx` sur fond noir, puis la luminosité devient la transparence.
 - **À savoir** : le paquet VFX du Workspace (239 pièces, 300 émetteurs actifs, sous l'île) tourne en permanence. À ranger dans `ServerStorage` si Lucas est d'accord.
-- Le dossier `studio/` date du 2 décembre, sauf `MachineClient`, `Cinematique`, `Spectacle`, `Mythique`, `Wow` et `TirageConfig` (copiés le 5 décembre). `MythiqueService` et `Ecran` ont changé depuis dans la place, et `FxKit` n'y est pas. La place Studio fait référence.
+- Le dossier `studio/` date du 2 décembre, sauf `MachineClient`, `Cinematique`, `Spectacle`, `Mythique`, `Wow`, `TirageConfig`, `TutorielService`, `TutorielClient`, `DataService`, `AdminService`, `AdminClient` et `Main` (copiés le 5 décembre). `MythiqueService` et `Ecran` ont changé depuis dans la place, et `FxKit` n'y est pas. La place Studio fait référence.
 
 ## État au 5 décembre 2026 : tirages « WOW »
 
@@ -131,6 +131,29 @@ Demande de Lucas : « toujours pas ce WOW… fais sortir des dragons du sol, inv
 - **Panneau admin** : la tuile Admin avait été retirée. `AdminClient` ajoute un bouton rond **couronne** dans la barre du haut (copie du bouton Paramètres), en plus de F2. `AdminService.ADMINS` contient le compte de Lucas (478686713) : le groupe propriétaire appartient à un autre compte, donc sans cette liste personne n'est admin en serveur public. Ajouter MAZE ici si besoin.
 - **Tester vite un dragon** (Client `execute_luau`) : `local Cine = require(player.PlayerScripts.MachineClient.Cinematique); local cine = Cine.New({ key }); cine.Begin(anchor, 1); task.wait(0.6); cine.RareShow(key, anchor.Position + Vector3.new(0, 1.6, 0)); cine.Finish()` avec `anchor` = `Machine.Affichage` de la base du joueur (`PlotId` = attribut `Base`).
 - **Piège vidéo** : si la fenêtre Studio est réduite, `video_capture` et les captures sont grises ; la restaurer avant de filmer.
+
+## État au 5 décembre 2026 (suite) : tutoriel des nouveaux joueurs
+
+Demande de Lucas : « est-ce que t'as mis en place un tutoriel ? » (il n'y en avait pas), puis « Oui, fais-le ».
+- **Qui le voit** : seulement un profil neuf. `DataService.load` met `Data.Tuto = 1` quand la sauvegarde est neuve (même test que les objets de départ). `0` = fini, passé, ou ancienne sauvegarde : un joueur qui a déjà une partie ne le voit jamais. L'étape est sauvegardée : un joueur qui part au milieu reprend là où il en était (une cuisson en cours est perdue, il revient à « prends un objet »).
+- **Les 6 étapes** (`ServerScriptService.Services.TutorielService`, le serveur décide de tout) :
+  1. **Prends un objet** : tenir un objet (attribut `EnMain`, clic dans la barre du bas ou touche 1).
+  2. **Va au micro-ondes** : lancer une cuisson (E sur le micro-ondes).
+  3. **Stop avant le boum** : cliquer STOP (ou E). Si l'objet explose : retour à l'étape 1/2 avec le message « BOUM ! RÉESSAIE » (ou « PLUS D'OBJETS » s'il n'en reste aucun, et on passe à la machine).
+  4. **Ton objet rapporte** : le socle où l'objet cuit vient d'être posé est montré ; bouton SUIVANT. Si tous les socles sont pleins, l'objet va dans « Mes objets » et on passe à l'étape 5.
+  5. **Tire à la machine** : le premier tirage est offert (+1 `FreeRolls`, une seule fois par joueur).
+  6. **À toi de jouer** : ce qu'il reste à faire ; bouton « C'EST PARTI ! », notification « Tutoriel terminé ! ».
+  - Bouton PASSER à toutes les étapes sauf la dernière (il faut cliquer deux fois, « SÛR ? »).
+- **Ce que voit le joueur** (`StarterPlayerScripts.TutorielClient`) : une carte Stud UI sous la barre du haut (icône, 6 pastilles, consigne, aide), une épingle qui rebondit + un contour jaune (`Highlight`) + un rayon lumineux depuis ses pieds vers la cible 3D (micro-ondes, socle, machine), un halo + un curseur sur la case de la barre du bas (étape 1) et sur le bouton STOP (étape 3), une flèche au bord de l'écran quand la cible n'est pas visible. Tout se cache pendant les cinématiques de tirage (caméra `Scriptable`).
+- **Échanges** : attributs joueur `Tuto` (1 à 6, nil = pas de tuto), `TutoMsg` (`boom`, `boomvide`, `reserve`, `encore`), `TutoCible` (position du socle, étape 4). RemoteEvent `Shared.Remotes.Tuto` (client → serveur) : `"suivant"` (étapes 4 et 6) et `"passer"`. `Main` lance `TutorielService.Start()` avant `DataService.Start()`.
+- **Rejouer le tuto** : panneau admin (F2) → onglet JOUEUR → **REJOUER LE TUTO** (action `tuto` d'`AdminService`, garde la progression). Depuis un `execute_luau` Client : `Remotes.Admin:FireServer("tuto", userId)`.
+- **Tester dans Studio** : Studio utilise le vrai DataStore de test (`MWA_Tour_STUDIO_v1`), donc la sauvegarde de Lucas est chargée et le tuto ne démarre pas tout seul : le relancer par le panneau admin. Testé de bout en bout (les 6 étapes, l'explosion, PASSER, SUIVANT ignoré aux mauvaises étapes, le tirage gratuit) ; le démarrage automatique d'un vrai nouveau joueur n'a pas pu être testé dans Studio.
+- **Pièges rencontrés** :
+  - `CookService` crée `CuissonEnCours` et lui donne sa valeur dans la même image : avec les signaux différés, `ChildAdded` arrive après, donc il faut aussi lire `Value` tout de suite (sinon l'étape 3 ne démarre pas à la première cuisson).
+  - Les `BillboardGui` en `AlwaysOnTop` ne s'affichaient pas du tout (au moins dans les captures) : l'épingle est en `AlwaysOnTop = false`.
+  - `AbsolutePosition` est compté sous la barre Roblox : retirer `gui.AbsolutePosition.Y` pour placer la carte sous le bouton « Base ».
+  - La barre du bas est en `ZIndexBehavior.Sibling` : un curseur mis dans une case est caché par la case suivante, il est donc dessiné dans le gui du tuto et déplacé à chaque image.
+  - `execute_luau` (MCP) remet le type de caméra qu'il a trouvé avant l'appel : si un tirage tourne pendant le test, la caméra peut rester bloquée en `Scriptable` (pas un bug du jeu).
 
 ## Le concept du jeu
 
@@ -207,7 +230,7 @@ ForgeGUI est un serveur MCP en ligne qui génère des assets pour Roblox : image
 - `tour-micro-ondes.html` — maquette 3D de la Tour Micro-ondes v2. Publiée : https://claude.ai/artifact/3e8sdgBHiMGXm3uf9TPGtf
 - `map-microwave-anything.html` — toute première maquette (rue de 8 bases autour d'un méga micro-ondes), gardée pour l'historique. Publiée : https://claude.ai/artifact/96SCa9BshmVPmG2nF3akEQ
 - Captures PNG : `map-serveur*.png`, `tour-micro-ondes*.png`, `microwave-anything-*.png`, `captures/tirage-*.jpg` (le tirage en jeu).
-- `studio/` — copie des scripts du tirage tels qu'ils sont dans la place (`MythiqueService`, `TirageConfig`, `MachineClient` et ses modules `Fx`, `Ecran`, `Mythique`, `Cinematique`, `Wow`, `Spectacle`).
+- `studio/` — copie de scripts tels qu'ils sont dans la place : le tirage (`MythiqueService`, `TirageConfig`, `MachineClient` et ses modules `Fx`, `Ecran`, `Mythique`, `Cinematique`, `Wow`, `Spectacle`), le tutoriel (`TutorielService`, `TutorielClient`) et les scripts qu'il a modifiés (`DataService`, `AdminService`, `AdminClient`, `Main`).
 - `assets/vfx/*.png` — les 19 textures VFX (masques blancs) ; `tools/vfx/make_vfx.py` les régénère (`python tools/vfx/make_vfx.py assets/vfx`, numpy + Pillow).
 - `assets/vfx/wow/` — les 9 textures du 5 décembre (script Blender `job.py`, identifiants Roblox dans `ids.txt`) ; `tools/vfx/video_frames.py` découpe une vidéo de test en images.
 
