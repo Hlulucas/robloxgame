@@ -6,6 +6,9 @@
 --  * a pull near me          -> the 3D reveal above that machine (silhouettes flick by, slow down, POP: real colours,
 --                               rarity outline + label; Légendaire+ also shoot a pillar of light into the sky)
 --  * a Mythique, anywhere    -> Mythique: banner for everyone + the giant-avatar show at the centre of the map
+--  * set pieces (Spectacle), seen by everybody near the machine: Rare = ice crystals out of the floor, Épique = a meteor
+--    falls on the item during the build-up, Légendaire / Mythique = stud dragon(s) out of the floor (for the puller it
+--    is part of Cinematique.RareShow, with the camera)
 -- The server owns the draw (MachineService); clients only play it back.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -24,6 +27,7 @@ local Mythique = require(script:WaitForChild("Mythique"))
 local Cinematique = require(script:WaitForChild("Cinematique"))
 local FxKit = require(Shared:WaitForChild("FxKit"))
 local Wow = require(script:WaitForChild("Wow"))
+local Spectacle = require(script:WaitForChild("Spectacle"))
 
 local player = Players.LocalPlayer
 
@@ -32,7 +36,7 @@ local SPACING = 2.9 -- between items when the machine gives 2 or 3
 local HOLD = 1.25 -- how long the result stays above the machine
 -- build-up before the POP, by best rarity (energy sucked in, camera widening, darker screen). Taken from the spin, so
 -- the whole reveal still lasts C.MACHINE.Reveal (the server timings and MythicDelay do not move)
-local CHARGE = { 0.25, 0.35, 0.9, 1.4, 2 }
+local CHARGE = { 0.25, 0.35, 1.3, 1.4, 2 } -- Épique: long enough to see the meteor fall
 
 local ACCENTS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["à"] = "À", ["ç"] = "Ç" }
 local function upper(s) -- string.upper keeps French accents lowercase
@@ -145,6 +149,10 @@ local function playWorld(machine, keys, pool, info, cine)
 	local base = machine.Parent
 	local sol = base and base:FindFirstChild("Sol")
 	local groundY = sol and (sol.Position.Y + sol.Size.Y / 2) or (anchor.Position.Y - 5)
+	-- the side of the machine that faces its base (same as Cinematique)
+	local facing = anchor.CFrame.LookVector * Vector3.new(1, 0, 1)
+	facing = facing.Magnitude > 0.1 and facing.Unit or Vector3.new(0, 0, -1)
+	if sol and facing:Dot(sol.Position - anchor.Position) < 0 then facing = -facing end
 	local folder = Instance.new("Folder")
 	folder.Name = "TirageMachine"
 	folder.Parent = workspace
@@ -183,7 +191,13 @@ local function playWorld(machine, keys, pool, info, cine)
 	-- 2) the real items, still dark, shivering harder and harder while the energy is sucked in (longer when rare)
 	for i, s in slots do show(s, keys[i], 0.5) end
 	local stopCharge = Wow.Charge(anchor.Position + Vector3.new(0, 0.6, 0), groundY, best, charge)
-	if cine then cine.Suspense(charge) end
+	local bestSlot = 1
+	for i, k in keys do local it = C.ItemByKey[k]; if it and it.Rarity == best then bestSlot = i; break end end
+	local meteor
+	if best == 3 then
+		meteor = Spectacle.Meteor({ target = slots[bestSlot].cf.Position, groundY = groundY, dir = facing, color = C.RARITIES[3].Color, duration = charge })
+	end
+	if cine then cine.Suspense(charge, meteor) end
 	local shakeT0 = os.clock()
 	local amp0 = best >= 4 and 22 or 10
 	while os.clock() - shakeT0 < charge do
@@ -218,6 +232,9 @@ local function playWorld(machine, keys, pool, info, cine)
 			burst(s.cf.Position, color, rare >= 4 and 60 or (rare >= 3 and 35 or 15))
 			local hit = FxKit.Burst(s.cf.Position, color, math.min(5, rare + 1), { ground = s.cf.Position - Vector3.new(0, 5.6 + rise, 0), smoke = rare >= 2, rarity = rare, scale = 0.45 })
 			Wow.Impact(s.cf.Position, groundY, rare)
+			if rare == 2 and best == 2 and i == bestSlot then
+				Spectacle.Crystals(anchor.Position, groundY, color, { dir = facing, radius = 6.5, across = 9.5, hold = 1.05 })
+			end
 			-- hitstop: the burst freezes a few frames on the hit, then flies (Épique+)
 			if rare >= 3 then Wow.Hitstop(hit, rare >= 5 and 0.12 or rare == 4 and 0.1 or 0.08) end
 			if holder then
@@ -246,6 +263,14 @@ local function playWorld(machine, keys, pool, info, cine)
 		local s = slots[bi]
 		if s.model then s.model:Destroy(); s.model = nil end
 		cine.RareShow(keys[bi], s.cf.Position)
+	elseif not cine and best >= 4 then
+		-- somebody else's Légendaire / Mythique near me: I see the dragon(s) too (no camera, sounds in 3D)
+		local from = slots[bestSlot].cf.Position
+		local s = slots[bestSlot]
+		if s.model then pop(s.model, 1, 0.05, 0.2) end
+		local ag = Vector3.new(anchor.Position.X, groundY, anchor.Position.Z)
+		task.spawn(Spectacle.Dragons, { anchor = anchor.Position, groundY = groundY, dir = facing, side = Spectacle.FreeSide(anchor, facing),
+			from = from, dive = ag + facing * 9, rarity = best })
 	end
 	-- 4) away
 	for _, s in slots do if s.model then pop(s.model, 1, 0.05, 0.2) end end
@@ -267,7 +292,7 @@ Remotes:WaitForChild("MachineRoll").OnClientEvent:Connect(function(machine, keys
 	task.spawn(function()
 		local cine = mine and Cinematique.New(keys) or nil
 		-- safety net: whatever happens, the screen and the controls come back
-		if cine then task.delay(25, function() cine.Finish() end) end
+		if cine then task.delay(34, function() cine.Finish() end) end
 		local ok, err = pcall(playWorld, machine, keys, pool, info, cine)
 		if not ok then warn("[MachineClient] " .. tostring(err)) end
 		if cine then cine.Finish() end -- always give the screen back, even after an error

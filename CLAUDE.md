@@ -100,7 +100,7 @@ La plupart des points étaient déjà faits dans la place (par une autre session
 - **Envoyer une image sur Roblox** : `open_cloud_invoke` POST `/assets/v1/assets`, créateur `groupId` 230414465, fichier dans le dossier autorisé dans Studio (Assistant > MCP Permissions), puis lire l'opération pour avoir l'identifiant.
 - **ForgeGUI, leçons** : appeler `generation_image` sans `run_id` ni `game_style`. `type: mixed` donne un fond transparent avec un liseré vert (à nettoyer avec `clean_forgegui.py`). Pour un dessin blanc lumineux : `type: icon_gfx` sur fond noir, puis la luminosité devient la transparence.
 - **À savoir** : le paquet VFX du Workspace (239 pièces, 300 émetteurs actifs, sous l'île) tourne en permanence. À ranger dans `ServerStorage` si Lucas est d'accord.
-- Le dossier `studio/` date du 2 décembre, sauf `MachineClient`, `Cinematique`, `Mythique` et `Wow` (copiés le 5 décembre). `MythiqueService`, `TirageConfig` et `Ecran` ont changé depuis dans la place, et `FxKit` n'y est pas. La place Studio fait référence.
+- Le dossier `studio/` date du 2 décembre, sauf `MachineClient`, `Cinematique`, `Spectacle`, `Mythique`, `Wow` et `TirageConfig` (copiés le 5 décembre). `MythiqueService` et `Ecran` ont changé depuis dans la place, et `FxKit` n'y est pas. La place Studio fait référence.
 
 ## État au 5 décembre 2026 : tirages « WOW »
 
@@ -116,6 +116,21 @@ Demande de Lucas : les animations de tirage manquaient d'un effet « WOW » qui 
 - **Tester** : panneau Admin, onglet VFX, un bouton par rareté. Testé en jeu dans Studio pour les 5 raretés et le spectacle central ; après chaque tirage, plus aucun objet `Wow*`, caméra et FOV revenus à la normale.
 - **Vérifier une animation image par image** : `video_capture` de Studio MCP (mp4), puis `tools/vfx/video_frames.py` dans Blender (`blender -b --factory-startup --python tools/vfx/video_frames.py -- video.mp4 dossier premiere derniere pas colonnes`) donne les images et une planche. Studio en arrière-plan tourne à 15 images/s.
 - **Pièges** : une image tout juste envoyée peut rester illisible plusieurs minutes (« Asset content representation is being generated »). La commande admin du spectacle central attend l'identifiant du joueur : `Admin:FireServer("mythique", userId)`.
+
+## État au 5 décembre 2026 (suite) : dragons, météore, cristaux
+
+Demande de Lucas : « toujours pas ce WOW… fais sortir des dragons du sol, invente des trucs de fou », et le panneau admin avait disparu.
+- **Nouveau module `MachineClient.Spectacle`** (client, tout en blocs stud ancrés déplacés avec `BulkMoveTo`, rien à envoyer sur Roblox) :
+  - **Rare** : `Spectacle.Crystals`, un anneau de cristaux de glace sort du sol autour de la machine l'un après l'autre, puis éclate en éclats de verre.
+  - **Épique** : `Spectacle.Meteor`, une météorite en feu tombe du ciel sur l'objet pendant la charge et explose au POP ; la caméra se baisse et regarde en l'air (`Cinematique.Suspense`). `CHARGE` d'Épique passe à 1,3 s (prise sur la rotation, durée totale inchangée).
+  - **Légendaire** : un dragon doré. **Mythique** : un dragon arc-en-ciel + un dragon de nuit en miroir, avec des éclairs. Le sol tremble et se fissure, le dragon sort avec des rochers, attrape l'objet, fait un tour en spirale autour de la machine, rugit et crache du feu en haut, plonge et s'écrase devant la machine ; l'objet rebondit hors du cratère, le joueur court le ramasser et le lève (suite de `Cinematique.RareShow`). Chemin Catmull-Rom avec vitesses par portion, mâchoire articulée, moustaches animées, pattes qui bougent.
+  - `Spectacle.FreeSide` : le dragon et la caméra passent toujours du côté de la base **sans la tour**. Pendant le vol, les décors entre la caméra et le dragon (lampadaires, arbres…) deviennent transparents (`LocalTransparencyModifier`, remis après). Les décors ont `CanQuery` coupé par `AmbianceClient` : pas de raycast, un test sphère / segment sur les pièces à moins de 90 studs.
+  - Les autres joueurs près de la machine voient aussi les cristaux, la météorite et les dragons (sans la caméra).
+- **Sons** ajoutés dans `TirageConfig.Sons` : `Rugissement`, `Rugissement2`, `Grondement`, `Souffle`, `Terrier`, `Rochers`, `Meteore`, `Cristal`.
+- **Durées serveur mesurées en jeu** (le dragon rallonge le spectacle) : Légendaire 16,4 s, Mythique 20,3 s jusqu'au retour de la caméra. `MachineService` : `SHOW = { [4] = 17, [5] = 20.5 }` (pas de nouveau tirage pendant ce temps). `TowerConfig.MACHINE.MythicDelay` = 20,1 s : la tête géante arrive 0,5 s après la fin du spectacle du joueur.
+- **Panneau admin** : la tuile Admin avait été retirée. `AdminClient` ajoute un bouton rond **couronne** dans la barre du haut (copie du bouton Paramètres), en plus de F2. `AdminService.ADMINS` contient le compte de Lucas (478686713) : le groupe propriétaire appartient à un autre compte, donc sans cette liste personne n'est admin en serveur public. Ajouter MAZE ici si besoin.
+- **Tester vite un dragon** (Client `execute_luau`) : `local Cine = require(player.PlayerScripts.MachineClient.Cinematique); local cine = Cine.New({ key }); cine.Begin(anchor, 1); task.wait(0.6); cine.RareShow(key, anchor.Position + Vector3.new(0, 1.6, 0)); cine.Finish()` avec `anchor` = `Machine.Affichage` de la base du joueur (`PlotId` = attribut `Base`).
+- **Piège vidéo** : si la fenêtre Studio est réduite, `video_capture` et les captures sont grises ; la restaurer avant de filmer.
 
 ## Le concept du jeu
 
@@ -192,7 +207,7 @@ ForgeGUI est un serveur MCP en ligne qui génère des assets pour Roblox : image
 - `tour-micro-ondes.html` — maquette 3D de la Tour Micro-ondes v2. Publiée : https://claude.ai/artifact/3e8sdgBHiMGXm3uf9TPGtf
 - `map-microwave-anything.html` — toute première maquette (rue de 8 bases autour d'un méga micro-ondes), gardée pour l'historique. Publiée : https://claude.ai/artifact/96SCa9BshmVPmG2nF3akEQ
 - Captures PNG : `map-serveur*.png`, `tour-micro-ondes*.png`, `microwave-anything-*.png`, `captures/tirage-*.jpg` (le tirage en jeu).
-- `studio/` — copie des scripts du tirage tels qu'ils sont dans la place (`MythiqueService`, `TirageConfig`, `MachineClient` et ses modules `Fx`, `Ecran`, `Mythique`, `Cinematique`, `Wow`).
+- `studio/` — copie des scripts du tirage tels qu'ils sont dans la place (`MythiqueService`, `TirageConfig`, `MachineClient` et ses modules `Fx`, `Ecran`, `Mythique`, `Cinematique`, `Wow`, `Spectacle`).
 - `assets/vfx/*.png` — les 19 textures VFX (masques blancs) ; `tools/vfx/make_vfx.py` les régénère (`python tools/vfx/make_vfx.py assets/vfx`, numpy + Pillow).
 - `assets/vfx/wow/` — les 9 textures du 5 décembre (script Blender `job.py`, identifiants Roblox dans `ids.txt`) ; `tools/vfx/video_frames.py` découpe une vidéo de test en images.
 

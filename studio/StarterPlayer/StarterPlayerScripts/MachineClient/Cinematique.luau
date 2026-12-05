@@ -5,8 +5,10 @@
 --  * each flicked item goes "tic" (faster and higher as it slows down), each real item POPs (FxKit burst in MachineClient)
 --  * Bandeau (top of the screen, text only): "1 SUR 50" / CHANCE / rarity. The odds are the REAL odds of that rarity
 --    for the floors you built (same weights as MachineService.draw)
---  * RareShow (Légendaire / Mythique): BAM, the item rockets into the sky, falls in front of the machine with a crash,
---    my character runs to it, grabs it and pumps it over the head (arms up and down) in a pillar of light
+--  * Suspense: Épique = the camera looks up at the meteor falling on the machine (Spectacle.Meteor, MachineClient)
+--  * RareShow (Légendaire / Mythique): the floor cracks, a stud dragon (Mythique: two) bursts out (Spectacle.Dragons),
+--    grabs the item, spirals up around the machine, roars and breathes fire at the top, dives and slams into the floor;
+--    the item bounces out of the crater, my character runs to it, grabs it and pumps it over the head in a pillar of light
 -- ONE snapshot of the screen state is shared by every show (refcount): a pull that starts while the previous show
 -- is still ending can never save "frozen" values (that was the "can't move after the machine" bug).
 local Players = game:GetService("Players")
@@ -23,6 +25,7 @@ local C = require(RS:WaitForChild("Shared"):WaitForChild("TowerConfig"))
 local T = require(RS.Shared:WaitForChild("TirageConfig"))
 local FxKit = require(RS.Shared:WaitForChild("FxKit"))
 local Wow = require(script.Parent:WaitForChild("Wow"))
+local Spectacle = require(script.Parent:WaitForChild("Spectacle"))
 local Objets = RS.Shared:WaitForChild("Objets")
 
 local player = Players.LocalPlayer
@@ -158,7 +161,7 @@ local function hideWorld()
 	local bases = island and island:FindFirstChild("05_Bases")
 	if bases then
 		for _, m in bases:GetDescendants() do
-			if m:IsA("Model") and (m.Name == "Tableau" or m.Name == "TableauConstruire") then
+			if m:IsA("Model") and (m.Name == "Tableau" or m.Name == "TableauConstruire" or m.Name == "TableauMicroOndes") then
 				for _, d in m:GetDescendants() do
 					if d:IsA("BasePart") and d.LocalTransparencyModifier < 1 then d.LocalTransparencyModifier = 1; table.insert(snap.parts, d) end
 				end
@@ -334,9 +337,20 @@ function M.New(keys)
 
 	-- the build-up before the POP (duration grows with the rarity: MachineClient.CHARGE): the camera widens and
 	-- rumbles harder and harder, the screen darkens, dark speed lines close in, the banner beats faster and faster
-	function self.Suspense(duration)
+	function self.Suspense(duration, meteor)
 		duration = duration or 0.3
 		local b = buildBanner()
+		-- Épique: the camera drops lower and looks up, between the item and the meteor coming down on it
+		if meteor and anchorRef then
+			local item = anchorRef.Position + Vector3.new(0, 1, 0)
+			local sideV = Vector3.new(-dirRef.Z, 0, dirRef.X)
+			local camAt = item + dirRef * (camDist + 8) - sideV * 4 + Vector3.new(0, -1, 0)
+			local start, t1 = workspace.CurrentCamera.CFrame, os.clock()
+			setCamera(function()
+				local e = TweenService:GetValue(math.min((os.clock() - t1) / 0.35, 1), Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+				return start:Lerp(CFrame.lookAt(camAt, item:Lerp(meteor.Position(), 0.45)), e)
+			end)
+		end
 		setPair(b.gros, "???", T.Rainbow, Color3.fromRGB(20, 12, 30))
 		setPair(b.rare, best >= 4 and "C'EST RARE..." or "...", ColorSequence.new(Color3.new(1, 1, 1)), Color3.fromRGB(20, 12, 30))
 		play("Charge", 1, best >= 4 and 1.2 or 0.7)
@@ -386,11 +400,12 @@ function M.New(keys)
 				TweenService:Create(frame, TweenInfo.new(0.7, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 			end
 		end
-		-- Épique+: the camera is thrown back, so the whole ring of the rarity fits on screen
-		if it.Rarity >= 3 and anchorRef then
+		-- Rare+: the camera is thrown back, so the whole ring of the rarity (Rare: the ice crystals) fits on screen
+		if it.Rarity >= 2 and anchorRef then
 			local from, t1 = workspace.CurrentCamera.CFrame, os.clock()
 			local target = anchorRef.Position + Vector3.new(0, 1, 0)
-			local far = CFrame.lookAt(target + dirRef * (camDist + 5 + (it.Rarity - 3) * 1.5) + Vector3.new(0, 1.4, 0), target)
+			local back = it.Rarity == 2 and 7 or 5 + (it.Rarity - 3) * 1.5
+			local far = CFrame.lookAt(target + dirRef * (camDist + back) + Vector3.new(0, it.Rarity == 2 and 4 or 1.4, 0), target)
 			setCamera(function()
 				local e = os.clock() - t1
 				return from:Lerp(far, TweenService:GetValue(math.min(e / 0.3, 1), Enum.EasingStyle.Quart, Enum.EasingDirection.Out)) * CFrame.new(0, 0, -math.min(e * 0.25, 1))
@@ -428,54 +443,153 @@ function M.New(keys)
 		trail.Texture = FxKit.Tex.Streak; trail.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
 		trail.Transparency = NumberSequence.new(0, 1); trail.WidthScale = NumberSequence.new(1, 0); trail.Parent = trailPart
 
-		local land = Vector3.new(anchorRef.Position.X, groundY + 2.2, anchorRef.Position.Z) + dirRef * 11
-		local apex = from + Vector3.new(0, 70, 0)
+		local side = Spectacle.FreeSide(anchorRef, dirRef) -- away from the tower: the camera always has an open view
+		local Ag = Vector3.new(anchorRef.Position.X, groundY, anchorRef.Position.Z)
+		local divePt = Ag + dirRef * 9 -- where the dragon slams the floor
+		local land = Ag + dirRef * 16 + Vector3.new(0, 2.2, 0) -- where the item lands after bouncing out of the crater
 		local function place(p, spin) item:PivotTo(CFrame.new(p) * CFrame.Angles(0, spin, 0)); trailPart.CFrame = CFrame.new(p) end
 
-		-- 1) BAM: launch
+		-- 1-3) the dragon(s): the floor cracks, it bursts out, grabs the item, spirals up around the machine, roars and
+		--      breathes fire at the top, dives and slams into the floor; the item bounces out of the crater
 		place(from, 0)
-		FxKit.Burst(from, color, 5, { ground = Vector3.new(from.X, groundY + 0.1, from.Z), rarity = rar, scale = 0.5 })
-		Wow.Coins(from, rar >= 5 and 18 or 30)
-		if rar >= 5 then Wow.Strike(Vector3.new(from.X, groundY, from.Z), Color3.fromHex("ff4fd8")); play("Eclair", 1.1, 1) end
-		if screen then screen.Frames({ { "white", 0.04 } }, color, 0.25) else flash(color, 0.2) end
-		fovPunch(5); shake(0.6, 3)
-		play("GrosImpact", 0.9, 1.2); play("Whoosh", 0.8, 1.3)
-		local camPos = cam.CFrame.Position
-		local t0 = os.clock()
-		setCamera(function() return CFrame.lookAt(camPos, item:GetPivot().Position) end)
-		while os.clock() - t0 < 0.55 do
-			local k = (os.clock() - t0) / 0.55
-			place(from:Lerp(apex, 1 - (1 - k) ^ 3), k * 20)
-			RunService.RenderStepped:Wait()
-		end
-		-- 2) apex: star burst + pillar
-		FxKit.Burst(apex, color, 5, { rarity = rar })
-		play("Eclair", 1, 1); play("Choeur", 1, 0.9)
-		local t1 = os.clock()
-		while os.clock() - t1 < 0.35 do place(apex + Vector3.new(0, math.sin((os.clock() - t1) * 9) * 0.4, 0), 20 + (os.clock() - t1) * 6); RunService.RenderStepped:Wait() end
-		-- 3) fall + crash in front of the machine; the camera swings to a wide shot of the landing spot
-		local side = Vector3.new(-dirRef.Z, 0, dirRef.X)
-		local wide = CFrame.lookAt(land + dirRef * 16 + side * 8 + Vector3.new(0, 9, 0), land)
-		local t2 = os.clock()
-		setCamera(function() return CFrame.lookAt(wide.Position, item:GetPivot().Position) end)
-		while os.clock() - t2 < 0.6 do
-			local k = (os.clock() - t2) / 0.6
-			place(apex:Lerp(land, k * k), 22 + k * 10)
-			RunService.RenderStepped:Wait()
-		end
-		place(land, 0)
 		trail.Enabled = false
-		-- the crash: hitstop on the burst, black / white impact frames, cracks, dust, coins (4) or lightning (5)
-		local crash = FxKit.Burst(land, color, 5, { ground = Vector3.new(land.X, groundY + 0.1, land.Z), rarity = rar, scale = 0.8 })
-		FxKit.Explosion(land - Vector3.new(0, 1, 0), color, 0.8)
-		Wow.Impact(land, groundY, rar, true)
-		Wow.Hitstop(crash, 0.11)
-		if rar == 4 then Wow.CoinRain(land, 2.5, 9) end
-		local endPillar = FxKit.Pillar(Vector3.new(land.X, groundY, land.Z), color, 4.5, 7)
-		if screen then screen.Impact(rar) else flash(color, 0.2) end
-		fovPunch(7); shake(1.1, 5)
-		play("GrosImpact", 0.8, 1.3)
-		if rar >= 5 then task.delay(0.15, function() play("Eclair", 0.9, 1.2) end) end
+		local spin = 0
+		local camPos, camLook = cam.CFrame.Position, cam.CFrame.Position + cam.CFrame.LookVector * 20
+		setCamera(function() return CFrame.lookAt(camPos, camLook) end)
+		TweenService:Create(cam, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { FieldOfView = 62 }):Play()
+		-- anything of the map between the camera and the dragon (lamp posts, trees, walls) fades out for the shot.
+		-- The decor has CanQuery off (AmbianceClient), so no raycast: the parts around the base are tested against the
+		-- line of sight (bounding sphere vs segment) a few times per second
+		local faded, fadedOld, nearby = {}, {}, {}
+		local island = anchorRef:FindFirstAncestor("MicrowaveIsland") or workspace
+		local machineModel = anchorRef.Parent
+		for _, d in island:GetDescendants() do
+			if d:IsA("BasePart") and d.Transparency < 1 and d.Size.Magnitude < 60 and not d:IsDescendantOf(machineModel) then
+				if ((d.Position - Ag) * Vector3.new(1, 0, 1)).Magnitude < 90 then table.insert(nearby, d) end
+			end
+		end
+		local function fadePart(p)
+			if fadedOld[p] then return end
+			fadedOld[p] = p.LocalTransparencyModifier
+			table.insert(faded, p)
+			p.LocalTransparencyModifier = 0.8
+		end
+		local function clearView(target)
+			local seg = target - camPos
+			local len2 = seg:Dot(seg)
+			if len2 < 4 then return end
+			for _, p in nearby do
+				if not fadedOld[p] and p.Parent then
+					local c = p.Position
+					local t = math.clamp((c - camPos):Dot(seg) / len2, 0, 0.9)
+					if (camPos + seg * t - c).Magnitude < p.Size.Magnitude * 0.5 + 1.5 then
+						local m = p.Parent
+						if m:IsA("Model") and m ~= workspace and #m:GetChildren() <= 20 then
+							for _, d in m:GetDescendants() do if d:IsA("BasePart") then fadePart(d) end end
+						else
+							fadePart(p)
+						end
+					end
+				end
+			end
+		end
+		local clearAt = 0
+		local endPillar
+		local landed = false
+		local function landItem()
+			if landed then return end
+			landed = true
+			place(land, 0)
+			trail.Enabled = false
+			local crash = FxKit.Burst(land, color, 4, { ground = Vector3.new(land.X, groundY + 0.1, land.Z), rarity = rar, scale = rar >= 5 and 0.45 or 0.6 })
+			Wow.Hitstop(crash, 0.1)
+			if rar == 4 then Wow.CoinRain(land, 2.5, 9) end
+			endPillar = FxKit.Pillar(Vector3.new(land.X, groundY, land.Z), color, 4.5, 7)
+			fovPunch(5); shake(0.7, 3)
+			play("GrosImpact", 1.1, 0.9); play("Choeur", 1.05, 0.9)
+			if rar >= 5 then task.delay(0.15, function() play("Eclair", 0.9, 1.2) end) end
+		end
+		Spectacle.Dragons({
+			anchor = anchorRef.Position, groundY = groundY, dir = dirRef, side = side, from = from, dive = divePt, rarity = rar,
+			sound = function(name, pitch, vol) play(name, pitch, vol) end,
+			carry = function(cf) spin += 0.3; place(cf.Position, spin) end,
+			onFrame = function(st, dt)
+				local head = st.head.Position
+				local wantPos, wantLook
+				-- always from the open side of the base (the tower is on the other side)
+				if st.phase == "rumble" then
+					wantPos = Ag + side * 36 + dirRef * 14 + Vector3.new(0, 12, 0); wantLook = from:Lerp(st.emerge, 0.55)
+				elseif st.phase == "emerge" then
+					wantPos = Ag + side * 40 + dirRef * 16 + Vector3.new(0, 13, 0); wantLook = from:Lerp(head, 0.5)
+				elseif st.phase == "spiral" then
+					wantPos = Ag + side * 46 + dirRef * 18 + Vector3.new(0, 16, 0); wantLook = (Ag + Vector3.new(0, 18, 0)):Lerp(head, 0.6)
+				elseif st.phase == "apex" then
+					wantPos = Ag + side * 38 + dirRef * 20 + Vector3.new(0, 11, 0); wantLook = head
+				elseif st.phase == "dive" then
+					wantPos = divePt + side * 30 + dirRef * 14 + Vector3.new(0, 16, 0); wantLook = head:Lerp(divePt, 0.35)
+				else
+					wantPos = land + side * 28 + dirRef * 14 + Vector3.new(0, 11, 0); wantLook = item:GetPivot().Position:Lerp(divePt, 0.3)
+				end
+				wantLook = Vector3.new(wantLook.X, math.max(wantLook.Y, groundY + 1), wantLook.Z)
+				if os.clock() > clearAt then
+					clearAt = os.clock() + 0.1
+					clearView(camLook); clearView(head)
+				end
+				camPos = camPos:Lerp(wantPos, 1 - math.exp(-dt * 2.2))
+				camLook = camLook:Lerp(wantLook, 1 - math.exp(-dt * 6))
+			end,
+			onEvent = function(name, pos)
+				if finished then return end
+				if name == "rumble" then
+					rumble(0.8, 0.3, 1.8)
+				elseif name == "emerge" or name == "emerge2" then
+					shake(0.9, 4); fovPunch(6)
+					if screen then screen.Frames({ { "black", 0.03 }, { "white", 0.03 } }, color, 0.3) end
+				elseif name == "grab" then
+					trail.Enabled = true
+					FxKit.Burst(from, color, 4, { rarity = rar, scale = 0.6, smoke = false })
+					Wow.Coins(from, rar >= 5 and 14 or 22)
+					shake(0.4, 2)
+					if rar >= 5 then Wow.Strike(Vector3.new(from.X, groundY, from.Z), Color3.fromHex("ff4fd8")); play("Eclair", 1.1, 1) end
+				elseif name == "roar" or name == "roar2" then
+					shake(1.3, 3.5); fovPunch(7)
+					if screen then screen.Frames({ { "white", 0.04 } }, color, 0.4) end
+					if rar >= 5 then
+						for i = 1, 3 do
+							task.delay(i * 0.25, function()
+								local a = math.random() * math.pi * 2
+								Wow.Strike(Ag + Vector3.new(math.cos(a), 0, math.sin(a)) * math.random(14, 30), Color3.fromHex(({ "ff4fd8", "36d1ff", "b45cff" })[i]), 2)
+								play("Eclair", 1 + i * 0.1, 0.8)
+							end)
+						end
+					else
+						play("Choeur", 1, 0.8)
+					end
+				elseif name == "impact2" then
+					shake(0.7, 3)
+				elseif name == "impact" then
+					shake(1.2, 6); fovPunch(9)
+					if screen then screen.Impact(rar) else flash(color, 0.2) end
+					FxKit.Explosion(pos + Vector3.new(0, 1, 0), color, 1.1)
+					Wow.Impact(pos + Vector3.new(0, 2, 0), groundY, rar, true)
+					trail.Enabled = true
+					local p0 = item:GetPivot().Position
+					local t2 = os.clock()
+					while os.clock() - t2 < 0.55 and not landed do
+						local kk = (os.clock() - t2) / 0.55
+						place(p0:Lerp(land, kk) + Vector3.new(0, math.sin(kk * math.pi) * 10, 0), kk * 16)
+						RunService.RenderStepped:Wait()
+					end
+					landItem()
+				end
+			end,
+		})
+		local tw = os.clock()
+		while not landed and os.clock() - tw < 1.5 do RunService.RenderStepped:Wait() end
+		landItem()
+		for _, p in faded do
+			if p.Parent then p.LocalTransparencyModifier = fadedOld[p] end
+		end
 		local bobbing = true
 		task.spawn(function()
 			local tb = os.clock()

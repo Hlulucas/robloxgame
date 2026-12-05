@@ -5,9 +5,13 @@
 local T = {}
 
 T.Textures = {
-	glow = "", etoile = "", anneau = "", onde = "", soleil = "", rayons = "", entaille = "", trainee = "",
-	faisceau = "", eclair_a = "", eclair_b = "", eclair_c = "", eclair_beam = "", vitesse = "", fissure = "",
-	orbe = "", vignette = "", confetti = "", point = "",
+	-- public textures of the VFX pack in Workspace (this experience can load them), used by the Mythique show
+	glow = "rbxassetid://1075864321", etoile = "rbxassetid://10598374841", anneau = "rbxassetid://6862984716",
+	faisceau = "rbxassetid://12130244331", eclair_beam = "rbxassetid://12781800668",
+	onde = "", soleil = "", rayons = "", entaille = "", trainee = "",
+	eclair_a = "", eclair_b = "", eclair_c = "", vitesse = "", fissure = "",
+	orbe = "", vignette = "", point = "",
+	confetti = "rbxassetid://126876638905529", -- uploaded to the group on 2026-12-04
 }
 
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -24,10 +28,10 @@ function T.Tex(name: string): string
 end
 
 T.Sons = {
-	Ouvrir = { "rbxassetid://3690790613", 0.7, 1 }, -- microwave door shut
-	Bip = { "rbxassetid://3690600068", 0.35, 1 }, -- countdown beep
+	Ouvrir = { "rbxassetid://109359226723492", 0.6, 0.85 }, -- soft pop as the reveal opens (no microwave door)
+	Bip = { "rbxassetid://6895079853", 0.35, 1.3 }, -- light tick each second (no microwave beep)
 	Tic = { "rbxassetid://103866342467024", 0.3, 1.5 }, -- reel tick (Stud UI click)
-	Ding = { "rbxassetid://106123953900389", 0.9, 1 }, -- microwave done
+	Ding = { "rbxassetid://9126073001", 0.8, 1.25 }, -- sparkle chime when the item is revealed (no microwave ding)
 	Commun = { "rbxassetid://109359226723492", 0.5, 1.15 }, -- pop
 	Rare = { "rbxassetid://9126073001", 0.7, 1 }, -- sparkle bell (Pro Sound Effects)
 	Epique = { "rbxassetid://9126072697", 0.85, 0.9 }, -- long sparkle bell (Pro Sound Effects)
@@ -41,6 +45,15 @@ T.Sons = {
 	Whoosh = { "rbxassetid://127438224839678", 0.6, 1 }, -- cartoon whoosh
 	Foule = { "rbxassetid://105154404054447", 0.6, 1 }, -- crowd cheering
 	Achat = { "rbxassetid://1319346243", 0.55, 1 }, -- reward (Stud UI)
+	-- set pieces (MachineClient.Spectacle), free Creator Store sounds checked on 2026-12-05
+	Rugissement = { "rbxassetid://109312518223078", 1, 1 }, -- dragon roar
+	Rugissement2 = { "rbxassetid://122225901664901", 0.9, 1 }, -- 2nd dragon roar (Mythique)
+	Grondement = { "rbxassetid://9113980319", 0.8, 0.8 }, -- creature growl layer (Pro Sound Effects)
+	Souffle = { "rbxassetid://111384109778455", 0.9, 1 }, -- dragon fire breath
+	Terrier = { "rbxassetid://77833732541920", 1, 1 }, -- burrowing rumble before the dragon comes out
+	Rochers = { "rbxassetid://9118690959", 1, 1 }, -- rocks thrown out of the floor (Pro Sound Effects)
+	Meteore = { "rbxassetid://73497918690760", 1, 1 }, -- meteor impact (Épique)
+	Cristal = { "rbxassetid://134429275459040", 0.7, 1.1 }, -- crystals shattering (Rare)
 }
 
 -- seconds of the microwave spin by best rarity of the pull, and how long before its end the light "tells" the rarity
