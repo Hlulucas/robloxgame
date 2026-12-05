@@ -100,7 +100,22 @@ La plupart des points étaient déjà faits dans la place (par une autre session
 - **Envoyer une image sur Roblox** : `open_cloud_invoke` POST `/assets/v1/assets`, créateur `groupId` 230414465, fichier dans le dossier autorisé dans Studio (Assistant > MCP Permissions), puis lire l'opération pour avoir l'identifiant.
 - **ForgeGUI, leçons** : appeler `generation_image` sans `run_id` ni `game_style`. `type: mixed` donne un fond transparent avec un liseré vert (à nettoyer avec `clean_forgegui.py`). Pour un dessin blanc lumineux : `type: icon_gfx` sur fond noir, puis la luminosité devient la transparence.
 - **À savoir** : le paquet VFX du Workspace (239 pièces, 300 émetteurs actifs, sous l'île) tourne en permanence. À ranger dans `ServerStorage` si Lucas est d'accord.
-- Le dossier `studio/` date du 2 décembre : `MythiqueService`, `TirageConfig`, `MachineClient` (et ses modules) ont changé depuis dans la place, et `FxKit` n'y est pas. La place Studio fait référence.
+- Le dossier `studio/` date du 2 décembre, sauf `MachineClient`, `Cinematique`, `Mythique` et `Wow` (copiés le 5 décembre). `MythiqueService`, `TirageConfig` et `Ecran` ont changé depuis dans la place, et `FxKit` n'y est pas. La place Studio fait référence.
+
+## État au 5 décembre 2026 : tirages « WOW »
+
+Demande de Lucas : les animations de tirage manquaient d'un effet « WOW » qui fait rester les gens. Refaites avec la méthode du skill `roblox-vfx-animation` (montée en tension, impact, retombée). La durée totale de chaque tirage ne change pas : la charge est prise sur la rotation, donc `MACHINE.Reveal`, `MythicDelay` et les délais de `MachineService` restent les mêmes.
+- **Nouveau module `MachineClient.Wow`** (client), au-dessus de `FxKit` :
+  - `Wow.Charge` : avant le POP, l'énergie est aspirée dans l'objet. Durée selon la rareté (`CHARGE = { 0.25, 0.35, 0.9, 1.4, 2 }` dans `MachineClient`). À partir d'Épique : anneaux qui se referment, orbe néon qui gonfle dans une coque ForceField. À partir de Légendaire : éclairs autour, arcs jusqu'au sol, fissures qui s'allument, poussière qui monte.
+  - `Wow.Impact` : flash en étoile (fini en 0,15 s), étoiles projetées. À partir d'Épique : poussière au sol et fissures brûlantes. À partir de Légendaire : fontaine de pièces. Mythique : éclairs tombés du ciel.
+  - `Wow.Strike` (éclair en segments néon, paramètre `scale`), `Wow.Coins`, `Wow.CoinRain`, `Wow.Hitstop` (les particules se figent quelques centièmes au moment du coup).
+  - `Wow.Screen` (seulement pour mon tirage) : vignette, lignes de vitesse manga, monde assombri pendant la charge, puis images d'impact noir / blanc, flou et lignes colorées au coup.
+- **`Cinematique`** : tremblement de caméra par bruit (rotation seulement), la caméra s'élargit pendant la charge puis revient d'un coup au POP (`fovPunch`), le bandeau bat de plus en plus vite et penche au coup. RareShow : pièces et éclairs au décollage, cratère, pluie de pièces (Légendaire) ou éclairs (Mythique), pièces ou éclairs à chaque fois que le joueur lève l'objet.
+- **`Mythique`** (tête géante au centre) : impact géant, pluie de pièces, couronne de 6 éclairs autour de la plateforme, puis un éclair toutes les 2 à 3 s pendant le spectacle (éclairs ×3 pour se voir de loin).
+- **Textures** : 9 textures dessinées dans Blender par script (`assets/vfx/wow/job.py`, à lancer avec `blender_job.py` du skill), envoyées au nom du groupe. Identifiants dans `assets/vfx/wow/ids.txt`. Piège : dans ces scripts, un champ à 0 donne une transparence de 50 % (`tex_edge(0)` = 0,5) ; il faut un champ négatif hors des formes.
+- **Tester** : panneau Admin, onglet VFX, un bouton par rareté. Testé en jeu dans Studio pour les 5 raretés et le spectacle central ; après chaque tirage, plus aucun objet `Wow*`, caméra et FOV revenus à la normale.
+- **Vérifier une animation image par image** : `video_capture` de Studio MCP (mp4), puis `tools/vfx/video_frames.py` dans Blender (`blender -b --factory-startup --python tools/vfx/video_frames.py -- video.mp4 dossier premiere derniere pas colonnes`) donne les images et une planche. Studio en arrière-plan tourne à 15 images/s.
+- **Pièges** : une image tout juste envoyée peut rester illisible plusieurs minutes (« Asset content representation is being generated »). La commande admin du spectacle central attend l'identifiant du joueur : `Admin:FireServer("mythique", userId)`.
 
 ## Le concept du jeu
 
@@ -177,8 +192,9 @@ ForgeGUI est un serveur MCP en ligne qui génère des assets pour Roblox : image
 - `tour-micro-ondes.html` — maquette 3D de la Tour Micro-ondes v2. Publiée : https://claude.ai/artifact/3e8sdgBHiMGXm3uf9TPGtf
 - `map-microwave-anything.html` — toute première maquette (rue de 8 bases autour d'un méga micro-ondes), gardée pour l'historique. Publiée : https://claude.ai/artifact/96SCa9BshmVPmG2nF3akEQ
 - Captures PNG : `map-serveur*.png`, `tour-micro-ondes*.png`, `microwave-anything-*.png`, `captures/tirage-*.jpg` (le tirage en jeu).
-- `studio/` — copie des scripts du tirage tels qu'ils sont dans la place (`MythiqueService`, `TirageConfig`, `MachineClient` et ses modules `Fx`, `Ecran`, `Mythique`).
+- `studio/` — copie des scripts du tirage tels qu'ils sont dans la place (`MythiqueService`, `TirageConfig`, `MachineClient` et ses modules `Fx`, `Ecran`, `Mythique`, `Cinematique`, `Wow`).
 - `assets/vfx/*.png` — les 19 textures VFX (masques blancs) ; `tools/vfx/make_vfx.py` les régénère (`python tools/vfx/make_vfx.py assets/vfx`, numpy + Pillow).
+- `assets/vfx/wow/` — les 9 textures du 5 décembre (script Blender `job.py`, identifiants Roblox dans `ids.txt`) ; `tools/vfx/video_frames.py` découpe une vidéo de test en images.
 
 Les maquettes HTML sont des références visuelles, pas du code Roblox. Pour les republier depuis une autre conversation, passer l'URL de l'artifact au publish.
 

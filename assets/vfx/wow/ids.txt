@@ -1,0 +1,11 @@
+# Textures du passage "WOW" (5 décembre 2026), envoyées au nom du groupe 230414465.
+# Utilisées par StarterPlayer.StarterPlayerScripts.MachineClient.Wow (table TEX).
+SpeedLines      104654173132948
+Vignette        132365457402546
+Streak          76975812272391
+LightningStrip  101776037774849
+Cracks          85402461993645
+Implosion       70954488798981   (v2 ; la v1 101904506208989 avait un carré à moitié opaque, inutilisée)
+Star            90970543482382
+Lightning       102470821175895  (flipbook 4x4, OneShot, 30 fps)
+Coin            125990617957283  (flipbook 4x4, Loop, 20 fps)

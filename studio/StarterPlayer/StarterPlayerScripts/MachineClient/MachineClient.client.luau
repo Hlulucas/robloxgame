@@ -1,5 +1,8 @@
 -- MachineClient: everything a machine pull shows (Remotes.MachineRoll, Remotes.Mythique).
---  * MY pull                 -> Ecran: the full-screen reveal (microwave, rarity tell, rarity-tiered show, ENCORE)
+--  * MY pull                 -> Cinematique: the camera zooms on the reveal above my machine, every UI, billboard,
+--                               prompt and character is hidden, each flicked item goes "ding", the top banner shows
+--                               the rarity and its REAL odds (Bandeau), and the show cannot be skipped
+--                               (the old full-screen Ecran reveal is no longer used)
 --  * a pull near me          -> the 3D reveal above that machine (silhouettes flick by, slow down, POP: real colours,
 --                               rarity outline + label; Légendaire+ also shoot a pillar of light into the sky)
 --  * a Mythique, anywhere    -> Mythique: banner for everyone + the giant-avatar show at the centre of the map
@@ -16,14 +19,20 @@ local T = require(Shared:WaitForChild("TirageConfig"))
 local Objets = Shared:WaitForChild("Objets")
 local Remotes = Shared:WaitForChild("Remotes")
 local Fx = require(script:WaitForChild("Fx"))
-local Ecran = require(script:WaitForChild("Ecran"))
+local _Ecran = script:WaitForChild("Ecran") -- old full-screen reveal, kept but unused
 local Mythique = require(script:WaitForChild("Mythique"))
+local Cinematique = require(script:WaitForChild("Cinematique"))
+local FxKit = require(Shared:WaitForChild("FxKit"))
+local Wow = require(script:WaitForChild("Wow"))
 
 local player = Players.LocalPlayer
 
-local SIZE = 2.4 -- studs, biggest side of a displayed item
+local SIZE = 2.8 -- studs, biggest side of a displayed item
 local SPACING = 2.9 -- between items when the machine gives 2 or 3
 local HOLD = 1.25 -- how long the result stays above the machine
+-- build-up before the POP, by best rarity (energy sucked in, camera widening, darker screen). Taken from the spin, so
+-- the whole reveal still lasts C.MACHINE.Reveal (the server timings and MythicDelay do not move)
+local CHARGE = { 0.25, 0.35, 0.9, 1.4, 2 }
 
 local ACCENTS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["à"] = "À", ["ç"] = "Ç" }
 local function upper(s) -- string.upper keeps French accents lowercase
@@ -125,13 +134,17 @@ local function pillar(at, color, t)
 	end)
 end
 
-local function playWorld(machine, keys, pool, info)
+local function playWorld(machine, keys, pool, info, cine)
 	local anchor = machine and machine:FindFirstChild("Affichage")
 	if not anchor then return end
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if hrp and (hrp.Position - anchor.Position).Magnitude > 120 then return end
+	if not cine and hrp and (hrp.Position - anchor.Position).Magnitude > 120 then return end
 	local best = (info and info.Best) or 1
-	local spinTime = math.max(1.2, (C.MACHINE.Reveal[best] or 3) - 1.5)
+	local charge = CHARGE[best] or 0.3
+	local spinTime = math.max(1.2, (C.MACHINE.Reveal[best] or 3) - 1.2 - charge)
+	local base = machine.Parent
+	local sol = base and base:FindFirstChild("Sol")
+	local groundY = sol and (sol.Position.Y + sol.Size.Y / 2) or (anchor.Position.Y - 5)
 	local folder = Instance.new("Folder")
 	folder.Name = "TirageMachine"
 	folder.Parent = workspace
@@ -139,7 +152,7 @@ local function playWorld(machine, keys, pool, info)
 	local slots = {}
 	for i = 1, n do
 		local off = (i - (n + 1) / 2) * SPACING
-		slots[i] = { cf = anchor.CFrame * CFrame.new(off, -1.4, 0), model = nil }
+		slots[i] = { cf = anchor.CFrame * CFrame.new(off, 0.6, 0), model = nil } -- just above the block, even for the biggest items
 	end
 	local t0 = os.clock()
 	local conn = RunService.RenderStepped:Connect(function()
@@ -156,22 +169,29 @@ local function playWorld(machine, keys, pool, info)
 		s.model = makeItem(key, folder)
 		if s.model then pop(s.model, popFrom or 0.7, 1, 0.12) end
 	end
+	if cine then cine.Begin(anchor, n) end
 	-- 1) slot-machine spin, slowing down
 	local elapsed, gap = 0, 0.05
 	while elapsed < spinTime do
-		for _, s in slots do show(s, pool[math.random(1, #pool)]) end
+		local shown
+		for _, s in slots do shown = pool[math.random(1, #pool)]; show(s, shown) end
+		if cine then cine.Tick(shown, elapsed / spinTime) end
 		task.wait(gap)
 		elapsed += gap
 		gap = math.min(gap * 1.22, 0.32)
 	end
-	-- 2) the real items, still dark, shivering (harder when it is rare)
+	-- 2) the real items, still dark, shivering harder and harder while the energy is sucked in (longer when rare)
 	for i, s in slots do show(s, keys[i], 0.5) end
+	local stopCharge = Wow.Charge(anchor.Position + Vector3.new(0, 0.6, 0), groundY, best, charge)
+	if cine then cine.Suspense(charge) end
 	local shakeT0 = os.clock()
-	local amp = best >= 4 and 22 or 10
-	while os.clock() - shakeT0 < 0.3 do
+	local amp0 = best >= 4 and 22 or 10
+	while os.clock() - shakeT0 < charge do
+		local amp = math.max(1, math.floor(amp0 * (0.4 + 0.9 * (os.clock() - shakeT0) / charge)))
 		for _, s in slots do s.shake = CFrame.new(math.random(-amp, amp) / 100, 0, math.random(-amp, amp) / 100) end
 		task.wait()
 	end
+	stopCharge()
 	-- 3) POP
 	local labels = {}
 	for i, s in slots do
@@ -179,21 +199,54 @@ local function playWorld(machine, keys, pool, info)
 		s.done = true
 		local it, r = rarityOf(keys[i])
 		local color = r and r.Color or Color3.new(1, 1, 1)
+		-- a rare item ends up bigger: lift it so it never sinks into the block
+		local big = it and (it.Rarity >= 4 and 1.45 or it.Rarity == 3 and 1.25) or 1
+		local rise = (big - 1) * SIZE / 2 + (big > 1 and 0.35 or 0)
+		s.cf = s.cf * CFrame.new(0, rise, 0)
+		if cine then cine.Pop(keys[i], info.New and info.New[i], i == n) end
 		if s.model then
 			local h = s.model:FindFirstChild("Silhouette")
 			if h then
 				h.OutlineColor = color
 				TweenService:Create(h, TweenInfo.new(0.25), { FillTransparency = 1 }):Play()
 			end
-			pop(s.model, 1.45, 1, 0.35)
+			local rare = it and it.Rarity or 1
+			-- rarer = bigger pop, bigger burst, light pillar + ground wave + colour flash from Épique
+			pop(s.model, rare >= 3 and 2.2 or 1.45, rare >= 4 and 1.45 or (rare >= 3 and 1.25 or 1), rare >= 3 and 0.5 or 0.35)
 			local holder = s.model.PrimaryPart or s.model:FindFirstChildWhichIsA("BasePart", true)
 			if holder then table.insert(labels, (label(holder, keys[i]))) end
-			burst(s.cf.Position, color, it and it.Rarity >= 3 and 60 or 30)
-			if it and it.Rarity >= 4 then pillar(s.cf.Position, color, 2.6) end
+			burst(s.cf.Position, color, rare >= 4 and 60 or (rare >= 3 and 35 or 15))
+			local hit = FxKit.Burst(s.cf.Position, color, math.min(5, rare + 1), { ground = s.cf.Position - Vector3.new(0, 5.6 + rise, 0), smoke = rare >= 2, rarity = rare, scale = 0.45 })
+			Wow.Impact(s.cf.Position, groundY, rare)
+			-- hitstop: the burst freezes a few frames on the hit, then flies (Épique+)
+			if rare >= 3 then Wow.Hitstop(hit, rare >= 5 and 0.12 or rare == 4 and 0.1 or 0.08) end
+			if holder then
+				FxKit.Aura(holder, color, math.min(5, rare + 1), rare) -- dies with the model
+				if rare >= 3 then FxKit.ItemAura(holder, rare, SIZE) end
+			end
+			if rare >= 3 then
+				FxKit.Pillar(s.cf.Position, color, rare >= 4 and 3 or 2, rare >= 4 and 7 or 4.5)
+				local ground = s.cf.Position - Vector3.new(0, 5.7 + rise, 0)
+				local wave = Instance.new("Part")
+				wave.Anchored = true; wave.CanCollide = false; wave.CanQuery = false; wave.CanTouch = false; wave.CastShadow = false
+				wave.Shape = Enum.PartType.Cylinder; wave.Material = Enum.Material.Neon; wave.Color = color; wave.Transparency = 0.2
+				wave.Size = Vector3.new(0.2, 2, 2); wave.CFrame = CFrame.new(ground) * CFrame.Angles(0, 0, math.rad(90)); wave.Parent = folder
+				TweenService:Create(wave, TweenInfo.new(0.9, Enum.EasingStyle.Quart), { Size = Vector3.new(0.2, rare >= 4 and 40 or 26, rare >= 4 and 40 or 26), Transparency = 1 }):Play()
+				local glow = Instance.new("PointLight"); glow.Color = color; glow.Range = 24; glow.Brightness = 6; glow.Parent = holder
+				TweenService:Create(glow, TweenInfo.new(1.2), { Brightness = 1.2 }):Play()
+			end
 		end
 		task.wait(0.12)
 	end
 	task.wait(HOLD)
+	-- 3b) my Légendaire / Mythique: the big show (rockets up, crashes, I run and lift it)
+	if cine and (info.Best or 1) >= 4 then
+		local bi, br = 1, 0
+		for i, k in keys do local it = C.ItemByKey[k]; if it and it.Rarity > br then bi, br = i, it.Rarity end end
+		local s = slots[bi]
+		if s.model then s.model:Destroy(); s.model = nil end
+		cine.RareShow(keys[bi], s.cf.Position)
+	end
 	-- 4) away
 	for _, s in slots do if s.model then pop(s.model, 1, 0.05, 0.2) end end
 	for _, bb in labels do
@@ -203,16 +256,22 @@ local function playWorld(machine, keys, pool, info)
 	task.wait(0.22)
 	conn:Disconnect()
 	folder:Destroy()
+	if cine then cine.Finish() end
 end
 
 Remotes:WaitForChild("MachineRoll").OnClientEvent:Connect(function(machine, keys, pool, ownerId, info)
 	if typeof(machine) ~= "Instance" or type(keys) ~= "table" or type(pool) ~= "table" or #pool == 0 then return end
 	if type(info) ~= "table" then info = {} end
-	if ownerId == player.UserId then
-		Ecran.Play(keys, pool, info)
-	else
-		task.spawn(playWorld, machine, keys, pool, info)
-	end
+	-- the 3D reveal on top of the machine block, for everybody; for the owner it becomes the cinematic
+	local mine = ownerId == player.UserId
+	task.spawn(function()
+		local cine = mine and Cinematique.New(keys) or nil
+		-- safety net: whatever happens, the screen and the controls come back
+		if cine then task.delay(25, function() cine.Finish() end) end
+		local ok, err = pcall(playWorld, machine, keys, pool, info, cine)
+		if not ok then warn("[MachineClient] " .. tostring(err)) end
+		if cine then cine.Finish() end -- always give the screen back, even after an error
+	end)
 end)
 
 Remotes:WaitForChild("Mythique").OnClientEvent:Connect(function(ev, info)

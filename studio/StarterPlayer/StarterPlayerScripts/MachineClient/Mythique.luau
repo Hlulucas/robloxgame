@@ -16,6 +16,8 @@ local Motion = require(RS:WaitForChild("StudMotion"))
 local Shared = RS:WaitForChild("Shared")
 local C = require(Shared:WaitForChild("TowerConfig"))
 local T = require(Shared:WaitForChild("TirageConfig"))
+local FxKit = require(Shared:WaitForChild("FxKit"))
+local Wow = require(script.Parent:WaitForChild("Wow"))
 local Fx = require(script.Parent.Fx)
 
 local player = Players.LocalPlayer
@@ -188,6 +190,29 @@ local function world(ev, info)
 	wave(0.25, WHITE, 200, 1.0)
 	wave(0.5, Color3.fromRGB(110, 220, 255), 300, 1.5)
 
+	-- 2b) WOW layers: cracks, dust, coins, a crown of rainbow lightning around the platform, then a strike every
+	--     few seconds while the giant is there
+	local ECLAIRS = { Color3.fromHex("ff4fd8"), Color3.fromHex("36d1ff"), Color3.fromHex("b45cff"), Color3.fromHex("ffd43b") }
+	Wow.Impact(base + Vector3.new(0, 4, 0), base.Y, 5, true)
+	Wow.CoinRain(base, 3, 26)
+	for i = 1, 6 do
+		task.delay(0.1 + i * 0.12, function()
+			if not alive then return end
+			local a = i / 6 * math.pi * 2
+			Wow.Strike(base + Vector3.new(math.cos(a) * 30, 0, math.sin(a) * 30), ECLAIRS[i % #ECLAIRS + 1], 3)
+		end)
+	end
+	task.spawn(function()
+		while alive and os.clock() - t0 < dur - 2.5 do
+			task.wait(2.2 + math.random())
+			if not alive then break end
+			local a, r = math.random() * math.pi * 2, 18 + math.random() * 20
+			Wow.Strike(base + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), ECLAIRS[math.random(1, #ECLAIRS)], 3)
+			local z = Fx.Sound("Eclair", 0.9 + math.random() * 0.3, 0.6, sol)
+			if z then z.RollOffMode = Enum.RollOffMode.Linear; z.RollOffMinDistance = 60; z.RollOffMaxDistance = 600 end
+		end
+	end)
+
 	-- 3) pillar of light from above the item up to the sky (outer pink, inner white); the giant stays clear
 	local headY = tete and tete.Position.Y or (base.Y + h)
 	local pied = part({ Name = "PiedPilier", Position = Vector3.new(base.X, headY + 18, base.Z) }, folder)
@@ -220,8 +245,15 @@ local function world(ev, info)
 		Size = NumberSequence.new(0.9), Lifetime = NumberRange.new(4, 6), Rate = 0, Speed = NumberRange.new(4, 18),
 		EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(70, 70), Acceleration = Vector3.new(0, -10, 0), Drag = 0.8,
 		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-260, 260) }, sky2)
-	task.delay(0.3, function() if alive then confetti:Emit(220) end end)
-	task.delay(4, function() if alive then confetti:Emit(120) end end)
+	-- one emitter per colour, so the confetti is mixed (a Color sequence only changes with age)
+	local couleurs = {}
+	for i, hex in { "ff46aa", "ffd43b", "50ffaa", "50aaff", "b45cff" } do
+		couleurs[i] = i == 1 and confetti or confetti:Clone()
+		couleurs[i].Color = ColorSequence.new(Color3.fromHex(hex)); couleurs[i].Parent = sky2
+	end
+	local function pluie(n) if alive then for _, e in couleurs do e:Emit(n) end end end
+	task.delay(0.3, pluie, 44)
+	task.delay(4, pluie, 24)
 
 	-- 5) halos orbiting the giant
 	local halos = {}
@@ -232,6 +264,23 @@ local function world(ev, info)
 			new("Decal", { Texture = ringTex, Face = Enum.NormalId.Top, Color3 = i == 1 and PINK or WHITE, Transparency = 0.15 }, p)
 			new("Decal", { Texture = ringTex, Face = Enum.NormalId.Bottom, Color3 = i == 1 and PINK or WHITE, Transparency = 0.15 }, p)
 			table.insert(halos, { p = p, y = h * hh, tilt = i == 1 and 0.35 or -0.25, speed = i == 1 and 1.4 or -1.1 })
+		end
+	end
+
+	-- 5b) magic circle on the ground, and two flame novas turning opposite ways behind the giant head
+	local cercle = FxKit.Halo(CFrame.new(base - Vector3.new(0, 2, 0)), PINK, 64) -- under the platform: on top of it, it burned it white
+	cercle.SetIntensity(0.5)
+	local novas = {}
+	do
+		local d = h * 0.6 -- size of the giant head (its centre is at half the height of the show)
+		local milieu = part({ Name = "CentreTete", Position = base + Vector3.new(0, h * 0.52, 0) }, folder)
+		for i, k in { 3.1, 2.3 } do
+			local bb = new("BillboardGui", { Name = "Nova", Size = UDim2.new(d * k, 0, d * k, 0), StudsOffset = Vector3.new(0, 0, -d * 0.75 - i), LightInfluence = 0,
+				MaxDistance = 2000, Adornee = milieu, Brightness = 1.15 }, folder)
+			local img = new("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(0.1, 0.1), Image = FxKit.Tex.MythNova, ImageTransparency = i == 1 and 0.25 or 0 }, bb)
+			Fx.Tween(img, 0.7 + i * 0.2, { Size = UDim2.fromScale(0.96, 0.96) }, Enum.EasingStyle.Back)
+			table.insert(novas, { img = img, speed = i == 1 and 40 or -65 })
 		end
 	end
 
@@ -258,6 +307,7 @@ local function world(ev, info)
 		for _, hl in halos do
 			hl.p.CFrame = CFrame.new(base + Vector3.new(0, hl.y + math.sin(t * 1.3 + hl.y) * 1.5, 0)) * CFrame.Angles(hl.tilt, t * hl.speed, 0)
 		end
+		for _, nv in novas do nv.img.Rotation = t * nv.speed end
 		local pulse = 1 + math.sin(t * 5) * 0.12
 		pillar.Width0 = 30 * pulse; pillar.Width1 = 44 * pulse
 		light.Brightness = 2.5 + math.sin(t * 7) * 0.8
@@ -277,6 +327,8 @@ local function world(ev, info)
 		end
 		for _, p in parts do Fx.Tween(p, 1.2, { Transparency = 1 }) end
 		for _, hl in halos do for _, d in hl.p:GetChildren() do Fx.Tween(d, 1, { Transparency = 1 }) end end
+		for _, nv in novas do Fx.Tween(nv.img, 1.2, { Size = UDim2.fromScale(0.05, 0.05), ImageTransparency = 1 }) end
+		cercle.SetIntensity(0)
 		Fx.Tween(pillar, 1.2, { Width0 = 0, Width1 = 0 })
 		Fx.Tween(core, 1.2, { Width0 = 0, Width1 = 0 })
 		Fx.Tween(light, 1.2, { Brightness = 0 })
@@ -286,6 +338,7 @@ local function world(ev, info)
 		if not alive then return end
 		alive = false
 		for _, c in conns do c:Disconnect() end
+		cercle.Destroy()
 		task.delay(2, function() folder:Destroy() end)
 	end
 	ev.Destroying:Connect(cleanup)
