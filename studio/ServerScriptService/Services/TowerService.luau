@@ -113,7 +113,12 @@ local function placeMicrowave(base, station, mw)
 		n.CanCollide = false; n.CastShadow = false
 		plot.Parent = station
 	end
-	if math.abs(mw:GetScale() - MW_SCALE) > 0.01 then mw:ScaleTo(MW_SCALE) end
+	if math.abs(mw:GetScale() - MW_SCALE) > 0.01 then
+		local k = MW_SCALE / mw:GetScale()
+		mw:ScaleTo(MW_SCALE)
+		-- ScaleTo scales particles and beams but not the range of the lights (effects of the stud microwaves)
+		for _, l in mw:GetDescendants() do if l:IsA("Light") then l.Range = math.min(l.Range * k, 60) end end
+	end
 	-- turn it so the door faces MW_FACE (idempotent: measured from the door itself)
 	local vitre, cav = mw:FindFirstChild("Vitre"), mw:FindFirstChild("Cavite")
 	if vitre and cav then

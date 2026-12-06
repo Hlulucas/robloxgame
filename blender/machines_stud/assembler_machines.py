@@ -80,14 +80,22 @@ def sheet(path, cells, cols, W=320):
     print("planche", path)
 
 
-NAMES = {1: "Classique", 2: "Givre", 3: "Labo", 4: "Cendres", 5: "Bunker", 6: "Quantique"}
+NAMES = {1: "Diner 1955", 2: "Glacier", 3: "Savant fou", 4: "Volcan", 5: "Meca-Tank", 6: "Portail cosmique"}
+ANIM = info.get("anim", {})
+
+
+def upto(g, lv):
+    """keys of microwave g as seen at level lv (decorations + moving pieces)"""
+    keys = [g + "_corps", g + "_porte"] + [g + "_nv%d" % n for n in (3, 5) if n <= lv]
+    return keys + [a["key"] for a in ANIM.get(g, []) if a["level"] <= lv]
+
+
 cells = []
 for t in range(1, 7):
-    k = "MO%d_" % t
-    cells += [("%d %s nv1" % (t, NAMES[t]), [k + "corps", k + "porte"], (28, 16)),
-              ("%d nv5" % t, [k + "corps", k + "porte", k + "nv3", k + "nv5"], (28, 16)),
-              ("%d nv5 dos" % t, [k + "corps", k + "porte", k + "nv3", k + "nv5"], (-140, 22))]
-sheet(os.path.join(sheets, "planche_microondes.png"), cells, 6)
+    g = "MO%d" % t
+    cells += [("%d %s nv1" % (t, NAMES[t]), upto(g, 1), (28, 16)), ("nv3", upto(g, 3), (28, 16)),
+              ("nv5", upto(g, 5), (28, 16)), ("nv5 dos", upto(g, 5), (-140, 22))]
+sheet(os.path.join(sheets, "planche_microondes.png"), cells, 4)
 sheet(os.path.join(sheets, "planche_table.png"), [
     ("socle", ["SOCLE"], (28, 24)), ("machine nv1", ["MACH_corps"], (24, 14)),
     ("machine nv2", ["MACH_corps", "MACH_nv2"], (24, 14)), ("machine nv3", ["MACH_corps", "MACH_nv2", "MACH_nv3"], (24, 14)),
@@ -180,12 +188,39 @@ for group, lst in info["func"].items():
         e = {"name": p["name"], "c": c, "s": sz}
         if "shape" in p:
             e["shape"] = p["shape"]
-        if "level" in p:
-            e["level"] = p["level"]
+        for k in ("level", "kind", "color"):
+            if k in p:
+                e[k] = p[k]
         func[group].append(e)
+
+
+def pt(p, s):
+    return [-p[0] * s, p[2] * s, p[1] * s]
+
+
+anim, fxs = {}, {}                                   # moving pieces and effects of the microwaves, in the final frame
+SMO = FAM["MO"]["size"]
+for group, lst in ANIM.items():
+    anim[group] = []
+    for a in lst:
+        e = {"key": a["key"], "name": a["name"], "level": a["level"], "pivot": pt(a["pivot"], SMO),
+             "axis": [-a["axis"][0], a["axis"][2], a["axis"][1]], "spin": a["spin"], "bob": a["bob"] * SMO,
+             "period": a["period"], "hue": a["hue"], "rock": a["rock"]}
+        if "spot" in a:
+            e["spot"] = a["spot"]
+        anim[group].append(e)
+for group, lst in info.get("fx", {}).items():
+    fxs[group] = []
+    for f in lst:
+        e = dict(f)
+        e["pos"] = pt(f["pos"], SMO)
+        e["size"] = [abs(f["size"][0]) * SMO, abs(f["size"][2]) * SMO, abs(f["size"][1]) * SMO]
+        if "b" in f:
+            e["b"] = pt(f["b"], SMO)
+        fxs[group].append(e)
 if meta_path:
     # meta_path = the installer to write; its template (installer_modele.luau, same folder) gets the data block
-    data = "local DONNEES = " + lua({"refs": refs, "func": func, "neon": info["neon"]}) + "\n"
+    data = "local DONNEES = " + lua({"refs": refs, "func": func, "neon": info["neon"], "anim": anim, "fx": fxs}) + "\n"
     tpl = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "installer_modele.luau"), encoding="utf-8").read()
     assert "--@@DONNEES@@" in tpl
     with open(meta_path, "w", encoding="utf-8", newline="\n") as h:
