@@ -155,6 +155,18 @@ Demande de Lucas : « est-ce que t'as mis en place un tutoriel ? » (il n'y en a
   - La barre du bas est en `ZIndexBehavior.Sibling` : un curseur mis dans une case est caché par la case suivante, il est donc dessiné dans le gui du tuto et déplacé à chaque image.
   - `execute_luau` (MCP) remet le type de caméra qu'il a trouvé avant l'appel : si un tirage tourne pendant le test, la caméra peut rester bloquée en `Scriptable` (pas un bug du jeu).
 
+## État au 6 décembre 2026 : micro-ondes, socles et machine refaits (style stud)
+
+Demande de Lucas : « la table d'items elle est super moche… et les micro-ondes, c'est juste des changements de couleur ». « Table d'items » = la machine à objets **et** les socles (réponse « Les deux »).
+- **Pipeline** (`blender/machines_stud/`, détails dans `brief.md`) : `machines.py` (Blender, cubes) → `assembler_machines.py` (fusion gloutonne, planches `planche_*.png`, 3 GLB, `installer.luau`) → Models du groupe : `machines_mo_a` 74727233681224 (MO1-3), `machines_mo_b` 138483119764363 (MO4-6), `machines_table` 113003615843029 (socle + machine). Rejouer : insérer les 3 Models dans ServerStorage (`ImportMO_A`, `ImportMO_B`, `ImportTable`), lancer `installer.luau` en Edit, supprimer les imports.
+- **Modèles** : `ServerStorage.MachinesStud` = `MO1`..`MO6`, `Socle`, `Machine`. Repère : face en −Z, pivot au centre du sol.
+- **Micro-ondes** : un modèle par palier (Classique, Givré, Labo, Cendres, Bunker, Quantique), plus des décorations `Nv3` (dès le niveau 3) et `Nv5` (niveau 5). Le contrat des scripts est gardé : `Vitre`, `Cavite` (couleur de cuisson), `Ecran` (SurfaceGui « Valeur »), `Panneau` invisible (prompt Cuisiner, pastilles de niveau dessus), pièces `PorteG` (la porte s'ouvre), `Collision`. `TowerBuilder.microwave(st, cook, text, tier, level)` clone `MO<tier>` et enlève les `Nv` pas encore atteints ; `TowerService.setupMicrowave` reconstruit quand l'attribut `Look` change (palier × 10 + 0/1/2). Sans `MachinesStud`, l'ancien modèle en boîtes reste utilisé.
+- **Socles** : `TowerService.renderShelf` clone `Socle` par emplacement ; pièces `Role = "trim"` (+ `Shade` −1/0/+1) → couleur `trim` de l'étage, `Role = "light"` → couleur `light`. La plaque (2.36 × 2.36) est posée dans le creux, 0.21 sous `PED_Y` ; l'objet flotte toujours à `PED_Y`.
+- **Machine à objets** : dans chaque base, `Machine.Visuel` = clone de `MachinesStud.Machine` ; l'ancien `Caisson` reste, invisible (13.6 × 4.6 × 4.2), pour le clic et la collision. Attribut `SolMachine` = sol d'origine (l'installateur peut être relancé). Le SurfaceGui `Ecran` est déplacé sur `Visuel.PanneauEcran` (`PixelsPerStud = 100`) ; `MachineService.screen()` le cherche là d'abord. Niveaux : `Nv2` (capsules + `Globe2`) et `Nv3` (arche) affichés par `MachineService.showLevel` ; une pièce cachée passe en SmoothPlastic + transparence 1 (attributs `T0` = transparence, `M0` = matériau d'origine), sinon le verre garde un contour.
+- **Tour de démo** (`11_TourDemo`) et `TowerFloors.Etage0_Cuisine.Postes.Poste1.MicroOndes` : remplacés par les nouveaux modèles.
+- **Piège** : l'importeur Roblox donne la même rotation à tous les meshes d'un GLB et un décalage commun ; l'installateur l'annule avec 2 meshes repères par fichier (`DONNEES.refs`).
+- **Testé en Play** : paliers 1, 5 et 6, porte, cuisson visible derrière la vitre, socles colorés par étage, machine niveaux 1 à 3, tirage. Pas vérifié : le texte du tableau de la machine (« NV.1 → NV.2 Classique ») ne se met pas à jour après un changement de micro-ondes par le panneau admin (sans doute déjà le cas avant).
+
 ## Le concept du jeu
 
 **Microwave Anything!** est un « crash game » humoristique : on met des objets absurdes au micro-ondes, un multiplicateur monte pendant la cuisson, et il faut appuyer sur STOP avant l'explosion.
@@ -230,7 +242,8 @@ ForgeGUI est un serveur MCP en ligne qui génère des assets pour Roblox : image
 - `tour-micro-ondes.html` — maquette 3D de la Tour Micro-ondes v2. Publiée : https://claude.ai/artifact/3e8sdgBHiMGXm3uf9TPGtf
 - `map-microwave-anything.html` — toute première maquette (rue de 8 bases autour d'un méga micro-ondes), gardée pour l'historique. Publiée : https://claude.ai/artifact/96SCa9BshmVPmG2nF3akEQ
 - Captures PNG : `map-serveur*.png`, `tour-micro-ondes*.png`, `microwave-anything-*.png`, `captures/tirage-*.jpg` (le tirage en jeu).
-- `studio/` — copie de scripts tels qu'ils sont dans la place : le tirage (`MythiqueService`, `TirageConfig`, `MachineClient` et ses modules `Fx`, `Ecran`, `Mythique`, `Cinematique`, `Wow`, `Spectacle`), le tutoriel (`TutorielService`, `TutorielClient`) et les scripts qu'il a modifiés (`DataService`, `AdminService`, `AdminClient`, `Main`).
+- `studio/` — copie de scripts tels qu'ils sont dans la place : le tirage (`MythiqueService`, `TirageConfig`, `MachineClient` et ses modules `Fx`, `Ecran`, `Mythique`, `Cinematique`, `Wow`, `Spectacle`), le tutoriel (`TutorielService`, `TutorielClient`) et les scripts qu'il a modifiés (`DataService`, `AdminService`, `AdminClient`, `Main`), les scripts des nouveaux modèles (`MachineService`, `TowerService`, `ServerStorage/TowerBuilder`).
+- `blender/machines_stud/` — micro-ondes, socle et machine à objets en style stud (6 décembre) : scripts Blender et Python, installateur Studio, planches de contrôle.
 - `assets/vfx/*.png` — les 19 textures VFX (masques blancs) ; `tools/vfx/make_vfx.py` les régénère (`python tools/vfx/make_vfx.py assets/vfx`, numpy + Pillow).
 - `assets/vfx/wow/` — les 9 textures du 5 décembre (script Blender `job.py`, identifiants Roblox dans `ids.txt`) ; `tools/vfx/video_frames.py` découpe une vidéo de test en images.
 
